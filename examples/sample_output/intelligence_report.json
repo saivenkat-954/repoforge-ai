@@ -1,0 +1,338 @@
+{
+  "repository": "repoforge-ai",
+  "summary": {
+    "total_files": 34,
+    "languages": {
+      "Python": 17
+    },
+    "python_files": 17,
+    "functions": 19,
+    "classes": 1
+  },
+  "frameworks": [
+    "Pytest"
+  ],
+  "dependencies": [
+    "gitpython",
+    "pydantic",
+    "pytest",
+    "rich"
+  ],
+  "testing": {
+    "test_files": [
+      "tests/intelligence/test_ast_analyzer.py",
+      "tests/intelligence/test_framework_detector.py",
+      "tests/intelligence/test_repository_intelligence.py",
+      "tests/test_scanner.py"
+    ]
+  },
+  "architecture": {
+    "root_directories": [
+      ".pytest_cache",
+      "docs",
+      "examples",
+      "src",
+      "tests"
+    ],
+    "directory_file_counts": {
+      ".pytest_cache": 4,
+      "docs": 2,
+      "examples": 1,
+      "src": 16,
+      "tests": 5
+    },
+    "has_src": true,
+    "has_tests": true,
+    "has_docs": true
+  },
+  "code_analysis": [
+    {
+      "file": "run_analysis.py",
+      "functions": [
+        {
+          "name": "main",
+          "line": 9,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "json",
+        "pathlib",
+        "repoforge.analyzer",
+        "sys"
+      ],
+      "errors": [],
+      "path": "examples/run_analysis.py"
+    },
+    {
+      "file": "__init__.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/__init__.py"
+    },
+    {
+      "file": "analyzer.py",
+      "functions": [
+        {
+          "name": "analyze_repository",
+          "line": 19,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "pathlib",
+        "repoforge.intelligence.architecture",
+        "repoforge.intelligence.ast_analyzer",
+        "repoforge.intelligence.framework_detector",
+        "repoforge.scanner"
+      ],
+      "errors": [],
+      "path": "src/repoforge/analyzer.py"
+    },
+    {
+      "file": "generator.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/generator.py"
+    },
+    {
+      "file": "__init__.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/intelligence/__init__.py"
+    },
+    {
+      "file": "api_analyzer.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/intelligence/api_analyzer.py"
+    },
+    {
+      "file": "architecture.py",
+      "functions": [
+        {
+          "name": "analyze_architecture",
+          "line": 16,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "pathlib"
+      ],
+      "errors": [],
+      "path": "src/repoforge/intelligence/architecture.py"
+    },
+    {
+      "file": "ast_analyzer.py",
+      "functions": [
+        {
+          "name": "analyze_file",
+          "line": 11,
+          "async": false
+        },
+        {
+          "name": "analyze_python_repository",
+          "line": 69,
+          "async": false
+        }
+      ],
+      "classes": [
+        {
+          "name": "PythonASTAnalyzer",
+          "line": 9,
+          "methods": [
+            "analyze_file"
+          ]
+        }
+      ],
+      "imports": [
+        "ast",
+        "pathlib"
+      ],
+      "errors": [],
+      "path": "src/repoforge/intelligence/ast_analyzer.py"
+    },
+    {
+      "file": "framework_detector.py",
+      "functions": [
+        {
+          "name": "load_dependencies",
+          "line": 23,
+          "async": false
+        },
+        {
+          "name": "detect_frameworks",
+          "line": 85,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "json",
+        "pathlib",
+        "re",
+        "tomllib"
+      ],
+      "errors": [],
+      "path": "src/repoforge/intelligence/framework_detector.py"
+    },
+    {
+      "file": "scanner.py",
+      "functions": [
+        {
+          "name": "scan_repository",
+          "line": 29,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "collections",
+        "pathlib"
+      ],
+      "errors": [],
+      "path": "src/repoforge/scanner.py"
+    },
+    {
+      "file": "scorer.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/scorer.py"
+    },
+    {
+      "file": "validator.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "src/repoforge/validator.py"
+    },
+    {
+      "file": "__init__.py",
+      "functions": [],
+      "classes": [],
+      "imports": [],
+      "errors": [],
+      "path": "tests/intelligence/__init__.py"
+    },
+    {
+      "file": "test_ast_analyzer.py",
+      "functions": [
+        {
+          "name": "test_detects_functions_and_classes",
+          "line": 10,
+          "async": false
+        },
+        {
+          "name": "test_detects_imports",
+          "line": 34,
+          "async": false
+        },
+        {
+          "name": "test_handles_invalid_python",
+          "line": 48,
+          "async": false
+        },
+        {
+          "name": "test_repository_analysis",
+          "line": 61,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "pathlib",
+        "repoforge.intelligence.ast_analyzer"
+      ],
+      "errors": [],
+      "path": "tests/intelligence/test_ast_analyzer.py"
+    },
+    {
+      "file": "test_framework_detector.py",
+      "functions": [
+        {
+          "name": "test_detects_python_frameworks",
+          "line": 9,
+          "async": false
+        },
+        {
+          "name": "test_detects_javascript_frameworks",
+          "line": 21,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "json",
+        "repoforge.intelligence.framework_detector"
+      ],
+      "errors": [],
+      "path": "tests/intelligence/test_framework_detector.py"
+    },
+    {
+      "file": "test_repository_intelligence.py",
+      "functions": [
+        {
+          "name": "test_full_repository_analysis",
+          "line": 5,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "repoforge.analyzer"
+      ],
+      "errors": [],
+      "path": "tests/intelligence/test_repository_intelligence.py"
+    },
+    {
+      "file": "test_scanner.py",
+      "functions": [
+        {
+          "name": "test_scanner_detects_python_files",
+          "line": 5,
+          "async": false
+        },
+        {
+          "name": "test_scanner_detects_config_files",
+          "line": 23,
+          "async": false
+        },
+        {
+          "name": "test_scanner_ignores_virtual_environment",
+          "line": 34,
+          "async": false
+        },
+        {
+          "name": "test_scanner_rejects_invalid_directory",
+          "line": 53,
+          "async": false
+        }
+      ],
+      "classes": [],
+      "imports": [
+        "pytest",
+        "repoforge.scanner"
+      ],
+      "errors": [],
+      "path": "tests/test_scanner.py"
+    }
+  ],
+  "config_files": [
+    "pyproject.toml",
+    "requirements.txt"
+  ]
+}
