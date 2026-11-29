@@ -11,6 +11,8 @@ IGNORED_DIRS = {
     "dist",
     "build",
     ".next",
+    "target",
+    "vendor",
 }
 
 LANGUAGES = {
@@ -22,6 +24,9 @@ LANGUAGES = {
     ".go": "Go",
     ".java": "Java",
     ".cpp": "C++",
+    ".cc": "C++",
+    ".cxx": "C++",
+    ".hpp": "C++",
     ".c": "C",
 }
 
@@ -63,6 +68,11 @@ def scan_repository(repo_path: str) -> dict:
             "requirements.txt",
             "go.mod",
             "Cargo.toml",
+            "pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "tsconfig.json",
+            "CMakeLists.txt",
         }:
             config_files.append(relative.as_posix())
 

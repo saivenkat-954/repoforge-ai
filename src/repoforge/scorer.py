@@ -1,4 +1,4 @@
-
+import re
 """Quality scoring for generated RepoForge coding tasks."""
 
 from collections import Counter
@@ -96,7 +96,11 @@ def _score_clarity(task: dict) -> tuple[int, list[str]]:
         [title, description] + [_text(item) for item in requirements]
     ).lower()
 
-    vague_found = sorted(term for term in VAGUE_TERMS if term in combined)
+    vague_found = sorted(
+        term
+        for term in VAGUE_TERMS
+        if re.search(rf"\b{re.escape(term)}\b", combined)
+    )
 
     if vague_found:
         score -= min(30, len(vague_found) * 5)
@@ -160,13 +164,44 @@ def _score_relevance(
     return max(0, min(100, score)), feedback
 
 
+def _has_observable_outcome(description: str) -> bool:
+    """Check whether a criterion describes an observable result."""
+
+    normalized = description.strip().lower()
+
+    outcome_patterns = [
+        r"\b(?:must|shall|should)\s+(?:not\s+)?"
+        r"(?:return|raise|reject|create|produce|contain|"
+        r"validate|prevent|allow|include|exclude|update|"
+        r"delete|save|preserve|fail|succeed)\b",
+
+        r"\b(?:returns?|raises?|rejects?|creates?|produces?|"
+        r"contains?|validates?|prevents?|allows?|includes?|"
+        r"excludes?|updates?|deletes?|saves?|preserves?|"
+        r"fails?|succeeds?|continues?)\b",
+
+        r"\b(?:is|are)\s+(?:rejected|returned|created|"
+        r"updated|deleted|saved|prevented|allowed)\b",
+    ]
+
+    return any(
+        re.search(pattern, normalized)
+        for pattern in outcome_patterns
+    )
+
+
+
 def _score_acceptance_criteria(task: dict) -> tuple[int, list[str]]:
+    """Evaluate acceptance criteria for clarity and observable outcomes."""
+
     criteria = _items(task, "acceptance_criteria")
 
     if not criteria:
         return 0, ["Add measurable acceptance criteria."]
 
     scores = []
+    feedback = []
+    has_unobservable = False
 
     for criterion in criteria:
         description = _text(criterion).strip()
@@ -178,23 +213,36 @@ def _score_acceptance_criteria(task: dict) -> tuple[int, list[str]]:
         if len(description.split()) < 5:
             score -= 25
 
-        if any(term in description.lower().split() for term in VAGUE_TERMS):
+        if any(
+            term in description.lower().split()
+            for term in VAGUE_TERMS
+        ):
             score -= 20
+
+        if not _has_observable_outcome(description):
+            score -= 35
+            has_unobservable = True
 
         scores.append(max(0, score))
 
     result = round(mean(scores))
-    feedback = []
 
     if result < 80:
         feedback.append(
             "Make acceptance criteria measurable and independently verifiable."
         )
 
+    if has_unobservable:
+        feedback.append(
+            "Describe observable outcomes, such as expected return values, "
+            "errors, state changes, or system behavior."
+        )
+
     if len(criteria) < 2:
         feedback.append("Add at least two acceptance criteria.")
 
     return result, feedback
+
 
 
 def _score_testability(task: dict) -> tuple[int, list[str]]:

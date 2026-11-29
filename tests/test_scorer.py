@@ -150,3 +150,40 @@ def test_empty_batch():
 def test_invalid_task_type_raises_error():
     with pytest.raises(TypeError):
         score_task("not a valid task")
+
+
+def test_vague_term_detection_uses_word_boundaries(
+    sample_task, repository_context
+):
+    sample_task["description"] = (
+        "The request handler processes registration requests "
+        "and validates incoming user data."
+    )
+
+    result = score_task(sample_task, repository_context)
+
+    assert not any(
+        "handle" in recommendation
+        for recommendation in result["recommendations"]
+    )
+
+
+def test_non_observable_acceptance_criteria_reduce_score(
+    sample_task, repository_context
+):
+    sample_task["acceptance_criteria"][0] = {
+        "description": (
+            "The feature should be useful and reliable "
+            "for users in normal operating conditions."
+        )
+    }
+
+    result = score_task(sample_task, repository_context)
+
+    criteria_score = result["dimensions"]["acceptance_criteria"]["score"]
+
+    assert criteria_score < 100
+    assert any(
+        "observable" in recommendation.lower()
+        for recommendation in result["recommendations"]
+    )

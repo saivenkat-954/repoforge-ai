@@ -77,3 +77,49 @@ def test_empty_task_list_returns_zero():
 
     assert result["score"] == 0.0
     assert result["total_tasks"] == 0
+
+
+def test_find_similar_tasks_uses_full_content_when_structured():
+    shared_requirements = [
+        "Map the responsibilities and observable behavior before changing its structure.",
+        "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+        "Keep public signatures, return values, exceptions, and side effects compatible.",
+    ]
+    shared_criteria = [
+        {"description": "The refactored code preserves documented behavior and public interface."},
+        {"description": "Existing tests pass, with focused tests covering newly separated logic."},
+    ]
+    shared_scenarios = [
+        "Run existing tests that exercise the target before and after the refactor.",
+        "Test each extracted or reorganized path with representative inputs.",
+    ]
+
+    first = {
+        "task_id": "RF-11111111",
+        "title": "Refactor _get_source_evidence in evidence_detector.py",
+        "description": (
+            "Refactor `_get_source_evidence`, which the analyzer identified as structurally "
+            "complex. Separate cohesive responsibilities where useful and avoid behavior changes."
+        ),
+        "relevant_files": ["src/repoforge/task_generation/evidence_detector.py"],
+        "requirements": shared_requirements,
+        "acceptance_criteria": shared_criteria,
+        "test_scenarios": shared_scenarios,
+    }
+    second = {
+        "task_id": "RF-22222222",
+        "title": "Refactor _score_relevance in scorer.py",
+        "description": (
+            "Refactor `_score_relevance`, which the analyzer identified as structurally "
+            "complex. Separate cohesive responsibilities where useful and avoid behavior changes."
+        ),
+        "relevant_files": ["src/repoforge/scorer.py"],
+        "requirements": shared_requirements,
+        "acceptance_criteria": shared_criteria,
+        "test_scenarios": shared_scenarios,
+    }
+
+    matches = find_similar_tasks(second, [first], threshold=0.82)
+    assert len(matches) == 1
+    assert matches[0]["task_id"] == "RF-11111111"
+    assert matches[0]["similarity"] >= 0.82

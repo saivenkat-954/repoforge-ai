@@ -1,0 +1,109 @@
+
+from pathlib import Path
+from typing import Any
+
+from repoforge.analyzer import analyze_repository
+from repoforge.task_generation.context_builder import build_context
+from repoforge.task_generation.task_generator import generate_tasks
+
+
+def run_pipeline(
+    repository_path: str | Path,
+    count: int = 5,
+    existing_tasks: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """
+    Execute the complete RepoForge AI task-generation pipeline.
+    """
+
+    repository = Path(repository_path).resolve()
+
+    if not repository.exists() or not repository.is_dir():
+        raise ValueError(
+            f"Invalid repository directory: {repository}"
+        )
+
+    if isinstance(count, bool) or not isinstance(count, int):
+        raise ValueError("Task count must be an integer")
+
+    if not 1 <= count <= 6:
+        raise ValueError("Task count must be between 1 and 6")
+
+    if existing_tasks is not None:
+        if not isinstance(existing_tasks, list):
+            raise ValueError("existing_tasks must be a list")
+
+        if not all(isinstance(task, dict) for task in existing_tasks):
+            raise ValueError(
+                "Every existing task must be a dictionary"
+            )
+
+    # Stage 1: Repository intelligence
+    intelligence_report = analyze_repository(repository)
+
+    # Stage 2: Build repository-aware context
+    repository_context = build_context(
+        repository_path=repository,
+        report=intelligence_report,
+    )
+
+    # Stage 3: Generate, validate, and score tasks
+    generation_report = generate_tasks(
+        repository_context=repository_context,
+        count=count,
+        existing_tasks=existing_tasks,
+    )
+
+    generated_count = generation_report.get("generated_count", 0)
+    verified_count = generation_report.get("verified_count", 0)
+    rejected_count = generation_report.get("rejected_count", 0)
+    validation_status = generation_report.get(
+        "validation_status", "unknown"
+    )
+
+    unsupported_analysis = repository_context.get(
+        "unsupported_analysis", []
+    )
+
+    if (
+        validation_status != "completed"
+        or rejected_count > 0
+        or generated_count < count
+        or bool(unsupported_analysis)
+    ):
+        pipeline_status = "completed_with_warnings"
+    else:
+        pipeline_status = "completed"
+
+    return {
+        "project": "RepoForge AI",
+        "repository": str(repository),
+        "pipeline_status": pipeline_status,
+        "intelligence": intelligence_report,
+        "context_summary": {
+            "languages": repository_context["languages"],
+            "frameworks": repository_context["frameworks"],
+            "candidate_files": len(
+                repository_context["candidate_files"]
+            ),
+            "test_files": len(repository_context["test_files"]),
+            "capabilities": repository_context[
+                "available_capabilities"
+            ],
+            "unsupported_analysis": unsupported_analysis,
+        },
+        "generation": generation_report,
+        "execution_summary": {
+            "requested_tasks": count,
+            "generated_tasks": generated_count,
+            "verified_tasks": verified_count,
+            "rejected_tasks": rejected_count,
+            "validation_status": validation_status,
+            "average_quality_score": generation_report.get(
+                "average_quality_score"
+            ),
+            "quality_grade": generation_report.get(
+                "quality_grade"
+            ),
+        },
+    }

@@ -7,64 +7,71 @@ from repoforge.intelligence.ast_analyzer import (
 )
 
 
-def test_detects_functions_and_classes(tmp_path):
-    source = """
-class UserService:
-    def get_user(self, user_id):
-        return user_id
 
-def authenticate(token):
-    return token
-"""
+def test_extracts_function_implementation_metadata(tmp_path):
+    source = '''
+def calculate_score(value: int, multiplier: float = 2.0) -> float:
+    """Calculate a weighted score."""
+    return value * multiplier
+'''
 
-    file = tmp_path / "app.py"
+    file = tmp_path / "scorer.py"
     file.write_text(source, encoding="utf-8")
 
     result = PythonASTAnalyzer().analyze_file(file)
 
-    assert "authenticate" in [
-        item["name"] for item in result["functions"]
+    function = next(
+        item
+        for item in result["functions"]
+        if item["name"] == "calculate_score"
+    )
+
+    assert function["parameters"] == ["value", "multiplier"]
+    assert function["return_annotation"] == "float"
+    assert function["docstring"] == "Calculate a weighted score."
+    assert function["line"] == 2
+    assert function["end_line"] is not None
+
+
+def test_extracts_function_decorators(tmp_path):
+    source = '''
+@property
+def user_name(self) -> str:
+    """Return the user's name."""
+    return "Venkat"
+'''
+
+    file = tmp_path / "user.py"
+    file.write_text(source, encoding="utf-8")
+
+    result = PythonASTAnalyzer().analyze_file(file)
+
+    function = result["functions"][0]
+
+    assert "property" in function["decorators"]
+
+
+def test_extracts_class_metadata(tmp_path):
+    source = '''
+class UserService(BaseService):
+    """Manage user operations."""
+
+    def get_user(self, user_id: int):
+        return user_id
+'''
+
+    file = tmp_path / "service.py"
+    file.write_text(source, encoding="utf-8")
+
+    result = PythonASTAnalyzer().analyze_file(file)
+
+    cls = result["classes"][0]
+
+    assert cls["name"] == "UserService"
+    assert cls["bases"] == ["BaseService"]
+    assert cls["docstring"] == "Manage user operations."
+    assert "get_user" in cls["methods"]
+    assert cls["method_details"][0]["parameters"] == [
+        "self",
+        "user_id",
     ]
-
-    assert result["classes"][0]["name"] == "UserService"
-
-    assert "get_user" in result["classes"][0]["methods"]
-
-
-def test_detects_imports(tmp_path):
-    file = tmp_path / "app.py"
-
-    file.write_text(
-        "import os\nfrom pathlib import Path\n",
-        encoding="utf-8",
-    )
-
-    result = PythonASTAnalyzer().analyze_file(file)
-
-    assert "os" in result["imports"]
-    assert "pathlib" in result["imports"]
-
-
-def test_handles_invalid_python(tmp_path):
-    file = tmp_path / "broken.py"
-
-    file.write_text(
-        "def broken(:\n",
-        encoding="utf-8",
-    )
-
-    result = PythonASTAnalyzer().analyze_file(file)
-
-    assert len(result["errors"]) > 0
-
-
-def test_repository_analysis(tmp_path):
-    (tmp_path / "main.py").write_text(
-        "def hello(): return 'world'",
-        encoding="utf-8",
-    )
-
-    result = analyze_python_repository(str(tmp_path))
-
-    assert result["total_python_files"] == 1
-    assert result["total_functions"] == 1

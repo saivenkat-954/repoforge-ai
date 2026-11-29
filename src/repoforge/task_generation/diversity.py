@@ -53,6 +53,56 @@ def categorize_task(task: Mapping[str, Any]) -> str:
     return best_category
 
 
+def task_content_text(task: Mapping[str, Any] | Any) -> str:
+    """Build normalized full-task text for deterministic similarity checks."""
+    if hasattr(task, "model_dump"):
+        task_data = task.model_dump()
+    elif isinstance(task, Mapping):
+        task_data = task
+    else:
+        raise TypeError("Task must be a mapping or Pydantic model")
+
+    raw_criteria = task_data.get("acceptance_criteria") or []
+    criteria_texts: list[str] = []
+    for criterion in raw_criteria:
+        if isinstance(criterion, Mapping):
+            criteria_texts.append(str(criterion.get("description", "")))
+        elif hasattr(criterion, "description"):
+            criteria_texts.append(str(criterion.description))
+        else:
+            criteria_texts.append(str(criterion))
+
+    parts = [
+        str(task_data.get("title", "")),
+        str(task_data.get("description", "")),
+        *[str(item) for item in (task_data.get("relevant_files") or [])],
+        *[str(item) for item in (task_data.get("requirements") or [])],
+        *criteria_texts,
+        *[str(item) for item in (task_data.get("test_scenarios") or [])],
+    ]
+
+    return " ".join(parts).casefold()
+
+
+def _has_structured_fields(task: Mapping[str, Any] | Any) -> bool:
+    if hasattr(task, "model_dump"):
+        task_data = task.model_dump()
+    elif isinstance(task, Mapping):
+        task_data = task
+    else:
+        return False
+
+    return any(
+        bool(task_data.get(field))
+        for field in (
+            "relevant_files",
+            "requirements",
+            "acceptance_criteria",
+            "test_scenarios",
+        )
+    )
+
+
 def calculate_similarity(first: str, second: str) -> float:
     """Return a normalized similarity score between two strings."""
     return SequenceMatcher(
@@ -60,6 +110,31 @@ def calculate_similarity(first: str, second: str) -> float:
         first.lower().strip(),
         second.lower().strip(),
     ).ratio()
+
+
+def calculate_task_similarity(
+    first: Mapping[str, Any] | Any,
+    second: Mapping[str, Any] | Any,
+) -> float:
+    """Compare two tasks using full content when both are structured."""
+    if _has_structured_fields(first) and _has_structured_fields(second):
+        return SequenceMatcher(
+            None,
+            task_content_text(first),
+            task_content_text(second),
+        ).ratio()
+
+    first_summary = (
+        f"{first.get('title', '')} {first.get('description', '')}"
+        if isinstance(first, Mapping)
+        else task_content_text(first)
+    )
+    second_summary = (
+        f"{second.get('title', '')} {second.get('description', '')}"
+        if isinstance(second, Mapping)
+        else task_content_text(second)
+    )
+    return calculate_similarity(first_summary, second_summary)
 
 
 def find_similar_tasks(
@@ -71,22 +146,12 @@ def find_similar_tasks(
     if not 0 <= threshold <= 1:
         raise ValueError("threshold must be between 0 and 1")
 
-    new_text = (
-        f"{new_task.get('title', '')} "
-        f"{new_task.get('description', '')}"
-    )
-
     matches = []
 
     for existing in existing_tasks:
-        existing_text = (
-            f"{existing.get('title', '')} "
-            f"{existing.get('description', '')}"
-        )
-
-        similarity = calculate_similarity(
-            new_text,
-            existing_text,
+        similarity = calculate_task_similarity(
+            new_task,
+            existing,
         )
 
         if similarity >= threshold:
@@ -111,7 +176,9 @@ def calculate_diversity_score(
         }
 
     categories = [
-        categorize_task(task)
+        task.get("category")
+        if task.get("category") in TASK_CATEGORIES
+        else categorize_task(task)
         for task in tasks
     ]
 

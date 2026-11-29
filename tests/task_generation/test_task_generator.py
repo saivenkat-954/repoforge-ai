@@ -96,3 +96,138 @@ def test_skips_duplicate_tasks(repository_context):
 
     # The generator should continue and find a unique alternative.
     assert result["tasks"][0]["title"] != existing_tasks[0]["title"]
+
+
+def test_generator_skips_near_duplicate_before_validation(tmp_path):
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "alpha.py").write_text(
+        "def alpha_worker(a, b, c, d, e, f, g):\n    return a + b\n",
+        encoding="utf-8",
+    )
+    (src_dir / "beta.py").write_text(
+        "def beta_worker(a, b, c, d, e, f, g):\n    return a * b\n",
+        encoding="utf-8",
+    )
+
+    context = {
+        "repository": "multi-refactor",
+        "repository_path": str(tmp_path),
+        "candidate_files": [
+            {
+                "path": "src/alpha.py",
+                "repository_path": str(tmp_path),
+                "functions": ["alpha_worker"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "alpha_worker",
+                        "line": 1,
+                        "end_line": 2,
+                        "parameters": ["a", "b", "c", "d", "e", "f", "g"],
+                        "decorators": [],
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": "def alpha_worker(a, b, c, d, e, f, g):\n    return a + b\n",
+            },
+            {
+                "path": "src/beta.py",
+                "repository_path": str(tmp_path),
+                "functions": ["beta_worker"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "beta_worker",
+                        "line": 1,
+                        "end_line": 2,
+                        "parameters": ["a", "b", "c", "d", "e", "f", "g"],
+                        "decorators": [],
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": "def beta_worker(a, b, c, d, e, f, g):\n    return a * b\n",
+            },
+        ],
+        "test_files": [],
+        "test_file_details": [],
+    }
+
+    result = generate_tasks(context, count=2)
+    assert result["skipped_duplicates"] >= 1
+    assert result["rejected_count"] == 0
+
+
+def test_generated_tasks_with_distinct_symbols_pass_validation(tmp_path):
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "billing.py").write_text(
+        "def calculate_invoice_totals(subtotal, tax_rate, discount, currency, region, customer_tier, rounding_mode):\n"
+        '    """Compute final invoice totals across regional tax rules and tier discounts."""\n'
+        "    return subtotal\n",
+        encoding="utf-8",
+    )
+    (src_dir / "ingestion.py").write_text(
+        "def parse_external_payload(request):\n"
+        '    """Read uploaded user payload from request."""\n'
+        "    return open(request.filename).read()\n",
+        encoding="utf-8",
+    )
+
+    context = {
+        "repository": "distinct-tasks",
+        "repository_path": str(tmp_path),
+        "candidate_files": [
+            {
+                "path": "src/billing.py",
+                "repository_path": str(tmp_path),
+                "functions": ["calculate_invoice_totals"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "calculate_invoice_totals",
+                        "line": 1,
+                        "end_line": 3,
+                        "parameters": [
+                            "subtotal",
+                            "tax_rate",
+                            "discount",
+                            "currency",
+                            "region",
+                            "customer_tier",
+                            "rounding_mode",
+                        ],
+                        "docstring": "Compute final invoice totals across regional tax rules and tier discounts.",
+                        "decorators": [],
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": (src_dir / "billing.py").read_text(encoding="utf-8"),
+            },
+            {
+                "path": "src/ingestion.py",
+                "repository_path": str(tmp_path),
+                "functions": ["parse_external_payload"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "parse_external_payload",
+                        "line": 1,
+                        "end_line": 3,
+                        "parameters": ["request"],
+                        "docstring": "Read uploaded user payload from request.",
+                        "decorators": [],
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": (src_dir / "ingestion.py").read_text(encoding="utf-8"),
+            },
+        ],
+        "test_files": [],
+        "test_file_details": [],
+    }
+
+    result = generate_tasks(context, count=2)
+    assert result["generated_count"] == 2
+    assert result["verified_count"] == 2
+    assert result["rejected_count"] == 0
