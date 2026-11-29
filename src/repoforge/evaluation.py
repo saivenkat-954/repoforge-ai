@@ -22,6 +22,7 @@ from repoforge.agents import (
     CodexAdapter,
     RepositoryWorkspace,
 )
+from repoforge.agents.workspace import WorkspaceCleanupError
 from repoforge.task_generation.schemas import CodingTask
 from repoforge.verification import (
     SandboxProvider,
@@ -251,6 +252,7 @@ class AgentEvaluationReport(BaseModel):
         "Baseline repository tests do not prove that natural-language acceptance criteria "
         "are satisfied; review the task outcome manually."
     )
+    cleanup_warning: str | None = None
 
 
 async def evaluate_task(
@@ -268,7 +270,10 @@ async def evaluate_task(
     resolved_run_id = run_id or f"eval-{uuid4().hex}"
     started = time.monotonic()
 
-    with RepositoryWorkspace(repository_path) as workspace:
+    workspace = RepositoryWorkspace(repository_path)
+    cleanup_warning: str | None = None
+    report: AgentEvaluationReport | None = None
+    try:
         agent_input = AgentInput(
             task=task,
             workspace_path=workspace.path,
@@ -341,7 +346,7 @@ async def evaluate_task(
         )
         changed_files = _extract_changed_files(agent_result.patch)
 
-        return AgentEvaluationReport(
+        report = AgentEvaluationReport(
             evaluation_id=f"evaluation-{uuid4().hex[:12]}",
             run_id=resolved_run_id,
             timestamp_utc=datetime.now(UTC).isoformat(),
@@ -361,6 +366,17 @@ async def evaluate_task(
             human_review_required=True,
             human_review_note=review_note,
         )
+    finally:
+        try:
+            workspace.cleanup()
+        except WorkspaceCleanupError as exc:
+            if report is None:
+                raise
+            cleanup_warning = str(exc)
+
+    if cleanup_warning is not None:
+        return report.model_copy(update={"cleanup_warning": cleanup_warning})
+    return report
 
 
 def export_evaluation_reports(
@@ -432,6 +448,16 @@ def export_evaluation_reports(
         "",
         report.human_review_note,
         "",
+        *(
+            [
+                "## Cleanup warning",
+                "",
+                report.cleanup_warning,
+                "",
+            ]
+            if report.cleanup_warning
+            else []
+        ),
         "## Resulting patch",
         "",
         *(

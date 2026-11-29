@@ -471,3 +471,59 @@ def test_markdown_stdout_prefers_codex_message_and_bounds_raw_output_while_json_
     long_md = Path(long_files["markdown"]).read_text(encoding="utf-8")
     assert long_json["agent_result"]["stdout"] == long_raw
     assert "truncated for Markdown readability" in long_md
+
+
+def test_evaluate_task_preserves_report_when_workspace_cleanup_fails(tmp_path, monkeypatch):
+    from repoforge.agents.workspace import RepositoryWorkspace, WorkspaceCleanupError
+
+    repository = _repository(tmp_path / "source")
+    adapter = _FakeAdapter(
+        AgentResult(
+            status=AgentExecutionStatus.SUCCEEDED,
+            patch="diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n",
+        )
+    )
+
+    monkeypatch.setattr(
+        "repoforge.evaluation.verify_repository",
+        lambda **kwargs: VerificationReport(
+            verification_id="verify-cleanup",
+            repository_identifier="python_service",
+            task_id="RF-EVAL-001",
+            timestamp_utc="2026-01-01T00:00:00+00:00",
+            verification_status=VerificationStatus.REQUIRES_HUMAN_REVIEW,
+            schema_valid=True,
+            evidence_valid=True,
+            test_discovery_status=TestDiscoveryStatus.FOUND,
+            sandbox_status=SandboxStatus.SKIPPED,
+            execution_status=StageStatus.SKIPPED,
+            behavioral_verification_status=BehavioralStatus.NOT_EXECUTED,
+            discovered_test_frameworks=["pytest"],
+            requires_human_review=True,
+            metadata={"execute_requested": False},
+        ),
+    )
+
+    def fail_cleanup(self):
+        raise WorkspaceCleanupError(
+            "Could not clean workspace C:\\temp\\workspace: [WinError 5] Access is denied: "
+            ".pytest_cache"
+        )
+
+    monkeypatch.setattr(RepositoryWorkspace, "cleanup", fail_cleanup)
+
+    report = asyncio.run(
+        evaluate_task(repository, _task(), adapter=adapter, execute_verification=False)
+    )
+    assert report.agent_result.status is AgentExecutionStatus.SUCCEEDED
+    assert report.overall_status is EvaluationStatus.REQUIRES_HUMAN_REVIEW
+    assert report.task_correctness_status is TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_SKIPPED
+    assert report.cleanup_warning is not None
+    assert "Access is denied" in report.cleanup_warning
+
+    files = export_evaluation_reports(report, tmp_path / "cleanup_out")
+    json_data = json.loads(Path(files["json"]).read_text(encoding="utf-8"))
+    md_text = Path(files["markdown"]).read_text(encoding="utf-8")
+    assert json_data["cleanup_warning"] == report.cleanup_warning
+    assert "## Cleanup warning" in md_text
+    assert "Access is denied" in md_text

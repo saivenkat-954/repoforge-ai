@@ -245,3 +245,39 @@ def test_invalid_repository_is_rejected(tmp_path: Path):
     invalid_path.write_text("no git metadata")
     with pytest.raises(InvalidRepositoryError):
         RepositoryWorkspace(invalid_path)
+
+
+def test_cleanup_removes_readonly_files(repository: Path):
+    import os
+    import stat
+
+    workspace = RepositoryWorkspace(repository)
+    location = workspace.path
+    cache_dir = location / ".pytest_cache"
+    cache_dir.mkdir()
+    readonly_file = cache_dir / "README.md"
+    readonly_file.write_text("cached\n", encoding="utf-8")
+    os.chmod(readonly_file, stat.S_IREAD)
+
+    workspace.cleanup()
+    assert not location.exists()
+
+
+def test_cleanup_raises_workspace_cleanup_error_on_unrecoverable_permission_error(
+    repository: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import repoforge.agents.workspace as workspace_module
+    from repoforge.agents.workspace import WorkspaceCleanupError
+
+    workspace = RepositoryWorkspace(repository)
+    try:
+
+        def fail_rmtree(*args, **kwargs):
+            raise PermissionError("Access is denied")
+
+        monkeypatch.setattr(workspace_module.shutil, "rmtree", fail_rmtree)
+        with pytest.raises(WorkspaceCleanupError, match="Access is denied"):
+            workspace.cleanup()
+    finally:
+        monkeypatch.undo()
+        workspace.cleanup()

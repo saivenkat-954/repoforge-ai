@@ -7,9 +7,12 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from threading import Lock
+from typing import Any
 
 
 class WorkspaceError(RuntimeError):
@@ -210,8 +213,40 @@ class RepositoryWorkspace:
         with self._apply_lock:
             if getattr(self, "_cleaned", False):
                 return
+            temp_root = Path(self._temp_dir).resolve()
+
+            def _retry_readonly(
+                func: Callable[[str], Any],
+                path: str,
+                exc: BaseException,
+            ) -> None:
+                if not isinstance(exc, OSError):
+                    raise exc
+                target = Path(path)
+                if target.is_symlink():
+                    raise exc
+                resolved = target.resolve(strict=False)
+                if not resolved.is_relative_to(temp_root):
+                    raise exc
+                os.chmod(target, target.stat().st_mode | stat.S_IWRITE)
+                func(path)
+
+            rmtree_kwargs: dict[str, Any]
+            if sys.version_info >= (3, 12):
+                rmtree_kwargs = {"onexc": _retry_readonly}
+            else:
+
+                def _onerror(
+                    func: Callable[[str], Any],
+                    path: str,
+                    exc_info: tuple[type[BaseException], BaseException, Any],
+                ) -> None:
+                    _retry_readonly(func, path, exc_info[1])
+
+                rmtree_kwargs = {"onerror": _onerror}
+
             try:
-                shutil.rmtree(self._temp_dir)
+                shutil.rmtree(self._temp_dir, **rmtree_kwargs)
             except OSError as exc:
                 raise WorkspaceCleanupError(
                     f"Could not clean workspace {self.path}: {exc}"

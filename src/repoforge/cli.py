@@ -1,14 +1,27 @@
 import argparse
+import asyncio
+import json
 import sys
 from pathlib import Path
+from typing import Any
 
+from repoforge.agents import CodexAdapter
 from repoforge.benchmarking.benchmark_runner import run_benchmark_suite
 from repoforge.benchmarking.report_generator import export_benchmark_reports
+from repoforge.evaluation import (
+    EvaluationStatus,
+    evaluate_task,
+    export_evaluation_reports,
+)
 from repoforge.exporter import export_report
 from repoforge.pipeline import run_pipeline
+from repoforge.task_generation.schemas import CodingTask
 from repoforge.verification.models import VerificationStatus
 from repoforge.verification.reporting import export_verification_reports
-from repoforge.verification.verification_runner import verify_repository
+from repoforge.verification.verification_runner import (
+    _load_tasks_from_file,
+    verify_repository,
+)
 
 
 def generate_command(args):
@@ -234,6 +247,104 @@ def verify_command(args):
         return 1
 
 
+def _select_task_for_evaluation(
+    task_file: Path,
+    task_id: str | None = None,
+) -> CodingTask:
+    tasks = _load_tasks_from_file(task_file)
+    verified_tasks: list[dict[str, Any]] = []
+
+    raw_data = json.loads(task_file.read_text(encoding="utf-8"))
+    if isinstance(raw_data, dict):
+        generation = raw_data.get("generation")
+        if isinstance(generation, dict) and isinstance(generation.get("verified_tasks"), list):
+            verified_tasks = [
+                item for item in generation["verified_tasks"] if isinstance(item, dict)
+            ]
+
+    ordered_candidates = verified_tasks + tasks if verified_tasks else tasks
+    if not ordered_candidates:
+        raise ValueError(f"No tasks found in task file: {task_file}")
+
+    selected: dict[str, Any] | None = None
+    if task_id is None:
+        selected = ordered_candidates[0]
+    else:
+        for candidate in ordered_candidates:
+            if candidate.get("task_id") == task_id:
+                selected = candidate
+                break
+        if selected is None:
+            raise ValueError(f"Task ID '{task_id}' was not found in {task_file}")
+
+    return CodingTask.model_validate(selected)
+
+
+def evaluate_command(args):
+    repository = Path(args.repo).expanduser().resolve()
+    task_file = Path(args.task_file).expanduser().resolve()
+    output_path = Path(args.output).expanduser().resolve()
+
+    try:
+        if not repository.exists() or not repository.is_dir():
+            raise ValueError(f"Invalid repository directory: {repository}")
+        if not task_file.exists() or not task_file.is_file():
+            raise ValueError(f"Task file does not exist: {task_file}")
+        if args.timeout < 1:
+            raise ValueError("Codex timeout must be a positive integer.")
+        if args.verify_timeout < 1:
+            raise ValueError("Verification timeout must be a positive integer.")
+
+        task = _select_task_for_evaluation(task_file, task_id=args.task_id)
+        adapter = CodexAdapter(timeout_seconds=args.timeout)
+
+        print("\n===================================")
+        print("    REPOFORGE AI EVALUATION")
+        print("===================================\n")
+
+        report = asyncio.run(
+            evaluate_task(
+                repository_path=repository,
+                task=task,
+                adapter=adapter,
+                verification_timeout_seconds=args.verify_timeout,
+                execute_verification=not args.no_execute,
+            )
+        )
+
+        files = export_evaluation_reports(report, output_path=output_path)
+        changed = ", ".join(report.changed_files) if report.changed_files else "None"
+
+        print(f"Evaluation ID:     {report.evaluation_id}")
+        print(f"Repository:        {report.repository_identifier}")
+        print(f"Task:              {report.task_id} — {report.task_title}")
+        print(f"Overall status:    {report.overall_status.value}")
+        print(f"Agent status:      {report.agent_result.status.value}")
+        print(f"Verification:      {report.verification_status.value}")
+        print(f"Task correctness:  {report.task_correctness_status.value}")
+        print(f"Changed files:     {changed}")
+        print(f"Human review req:  {report.human_review_required}")
+
+        print("\n========== OUTPUT FILES ==========")
+        for file_type, file_path in files.items():
+            print(f"{file_type.upper()}: {file_path}")
+
+        if report.overall_status is EvaluationStatus.FAILED:
+            return 1
+        return 0
+
+    except (ValueError, OSError) as error:
+        print(f"\nRepoForge evaluate error: {error}", file=sys.stderr)
+        return 1
+
+    except Exception as error:
+        print(
+            f"\nUnexpected error: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="repoforge",
@@ -347,6 +458,48 @@ def main():
         help="Run static schema, evidence, and test discovery without sandbox execution.",
     )
     verify_parser.set_defaults(func=verify_command)
+
+    evaluate_parser = subparsers.add_parser(
+        "evaluate",
+        help="Evaluate a coding agent on a task in an isolated workspace.",
+    )
+    evaluate_parser.add_argument(
+        "--repo",
+        required=True,
+        help="Path to the target Git repository.",
+    )
+    evaluate_parser.add_argument(
+        "--task-file",
+        required=True,
+        help="Path to a task JSON file, task list, or tasks.json report.",
+    )
+    evaluate_parser.add_argument(
+        "--task-id",
+        help="Optional task ID to select when task-file contains multiple tasks.",
+    )
+    evaluate_parser.add_argument(
+        "--output",
+        default="./output/evaluation",
+        help="Output directory or .json file path for evaluation reports.",
+    )
+    evaluate_parser.add_argument(
+        "--timeout",
+        type=int,
+        default=900,
+        help="Codex execution timeout in seconds (minimum 1).",
+    )
+    evaluate_parser.add_argument(
+        "--verify-timeout",
+        type=int,
+        default=60,
+        help="M9 verification timeout in seconds (minimum 1).",
+    )
+    evaluate_parser.add_argument(
+        "--no-execute",
+        action="store_true",
+        help="Run static M9 verification without sandbox test execution.",
+    )
+    evaluate_parser.set_defaults(func=evaluate_command)
 
     args = parser.parse_args()
     return args.func(args)

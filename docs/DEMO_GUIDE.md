@@ -23,13 +23,17 @@ python -m repoforge.cli generate --repo benchmarks/fixtures/polyglot_mixed --cou
 Point out:
 - Exit code `2` (`completed_with_warnings`) because `broken.js` has unbalanced braces, while `worker.py` and `dispatcher.ts` still produce verified tasks.
 
-### Step 4: Independent Verification & Quality Gates (1 min)
+### Step 4: Independent Verification, Agent Evaluation & Quality Gates (2 min)
 ```powershell
 python -m repoforge.cli verify --repo benchmarks/fixtures/python_service --no-execute
+python -m repoforge.cli evaluate --repo . --task-file ./output/tasks.json --no-execute --output ./output/evaluation
 python -m pytest -v
 python -m ruff check .
 python -m mypy src/repoforge
 ```
+Point out:
+- **Generate → Verify → Evaluate** runs end-to-end from the CLI (`repoforge generate`, `repoforge verify`, `repoforge evaluate`).
+- `repoforge evaluate` clones the repository into an isolated temporary workspace, runs `CodexAdapter`, captures `changed_files` and `patch`, runs M9 verification, and exports `evaluation_report.json` + `evaluation_report.md` with explicit `task_correctness_status` and `human_review_required=True` (exit code `0` for `passed`/`requires_human_review`, `1` for `failed`).
 
 ---
 

@@ -151,6 +151,34 @@ python -m repoforge.cli verify --repo benchmarks/fixtures/python_service --task-
 
 See [docs/BEHAVIORAL_VERIFICATION.md](docs/BEHAVIORAL_VERIFICATION.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) for Docker prerequisites, security controls, and status semantics.
 
+## Coding Agent Evaluation (`evaluate`)
+
+Evaluate a coding agent (`CodexAdapter`) on a generated or custom task in an isolated temporary Git clone, then run independent M9 verification and export unified JSON and Markdown reports:
+
+```powershell
+# Generate -> Verify -> Evaluate workflow
+python -m repoforge.cli generate --repo . --count 3 --output ./output
+python -m repoforge.cli verify --repo . --task-file ./output/tasks.json --no-execute
+python -m repoforge.cli evaluate --repo . --task-file ./output/tasks.json --no-execute
+```
+
+Select a specific task from `tasks.json` or write to a custom `.json` path:
+
+```powershell
+python -m repoforge.cli evaluate --repo /path/to/git-repo --task-file ./output/tasks.json --task-id RF-12345678 --output ./output/eval.json --timeout 900 --verify-timeout 60
+```
+
+**CLI Arguments (`evaluate`):**
+- `--repo` (required): Path to the target Git repository.
+- `--task-file` (required): Path to a single-task JSON, task list JSON, or `tasks.json` report (prefers `generation.verified_tasks`, falling back to `generation.tasks`).
+- `--task-id` (optional): Task ID to select when `--task-file` contains multiple tasks.
+- `--output` (optional, default `./output/evaluation`): Output directory (`evaluation_report.json` + `evaluation_report.md`) or `.json` file path.
+- `--timeout` (optional, default `900`): Codex execution timeout in seconds.
+- `--verify-timeout` (optional, default `60`): M9 verification timeout in seconds.
+- `--no-execute` (optional): Run static M9 verification without Docker sandbox test execution.
+
+Exit codes: `0` when `overall_status` is `passed` or `requires_human_review`; `1` when `failed` or on invalid arguments/errors.
+
 ## Limitations
 
 - Non-Python structural analysis uses regex and brace-matching heuristics rather than a full compiler AST; complex preprocessor macros, C++ templates, or dynamic module patterns may not be extracted.
