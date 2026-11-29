@@ -8,7 +8,6 @@ from typing import Any
 
 from repoforge.intelligence.ast_analyzer import MAX_FILE_SIZE
 
-
 LANGUAGE_EXTENSIONS: dict[str, str] = {
     ".js": "JavaScript",
     ".jsx": "JavaScript",
@@ -122,7 +121,9 @@ def _split_parameters(raw_params: str) -> list[str]:
         parts = token.replace("*", " ").replace("&", " ").split()
         if parts:
             if len(parts) >= 2 and not parts[0].startswith(("...", "*")):
-                name = parts[0] if parts[0].isidentifier() and parts[1].startswith("[") else parts[-1]
+                name = (
+                    parts[0] if parts[0].isidentifier() and parts[1].startswith("[") else parts[-1]
+                )
             else:
                 name = parts[0]
             name = name.rstrip("[]")
@@ -165,11 +166,13 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
         ):
             line = sanitized[: match.start()].count("\n") + 1
             end_line, _ = _find_block_end_line(san_lines, line)
-            interfaces.append({
-                "name": match.group(1),
-                "line": line,
-                "end_line": end_line,
-            })
+            interfaces.append(
+                {
+                    "name": match.group(1),
+                    "line": line,
+                    "end_line": end_line,
+                }
+            )
 
         for match in re.finditer(
             r"""^\s*(?:export\s+)?type\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*=""",
@@ -177,10 +180,12 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
             re.MULTILINE,
         ):
             line = sanitized[: match.start()].count("\n") + 1
-            type_aliases.append({
-                "name": match.group(1),
-                "line": line,
-            })
+            type_aliases.append(
+                {
+                    "name": match.group(1),
+                    "line": line,
+                }
+            )
 
     # Classes and their methods
     for match in re.finditer(
@@ -204,23 +209,27 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
                 continue
             m_line = line + class_body[: m_match.start()].count("\n") + 1
             m_end, _ = _find_block_end_line(san_lines, m_line)
-            method_details.append({
-                "name": m_name,
-                "line": m_line,
-                "end_line": m_end,
-                "async": "async" in m_match.group(0).split("(")[0],
-                "parameters": _split_parameters(m_match.group(2)),
-                "decorators": [],
-            })
+            method_details.append(
+                {
+                    "name": m_name,
+                    "line": m_line,
+                    "end_line": m_end,
+                    "async": "async" in m_match.group(0).split("(")[0],
+                    "parameters": _split_parameters(m_match.group(2)),
+                    "decorators": [],
+                }
+            )
 
-        classes.append({
-            "name": cls_name,
-            "line": line,
-            "end_line": end_line,
-            "methods": [m["name"] for m in method_details],
-            "method_details": method_details,
-            "bases": [base] if base else [],
-        })
+        classes.append(
+            {
+                "name": cls_name,
+                "line": line,
+                "end_line": end_line,
+                "methods": [m["name"] for m in method_details],
+                "method_details": method_details,
+                "bases": [base] if base else [],
+            }
+        )
 
     # Function declarations
     for match in re.finditer(
@@ -233,14 +242,16 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
             continue
         seen_funcs.add((name, line))
         end_line, _ = _find_block_end_line(san_lines, line)
-        functions.append({
-            "name": name,
-            "line": line,
-            "end_line": end_line,
-            "async": bool(match.group(1)),
-            "parameters": _split_parameters(match.group(3)),
-            "decorators": [],
-        })
+        functions.append(
+            {
+                "name": name,
+                "line": line,
+                "end_line": end_line,
+                "async": bool(match.group(1)),
+                "parameters": _split_parameters(match.group(3)),
+                "decorators": [],
+            }
+        )
 
     # Arrow functions assigned to variables
     for match in re.finditer(
@@ -254,14 +265,16 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
         seen_funcs.add((name, line))
         raw_params = match.group(3) if match.group(3) is not None else (match.group(4) or "")
         end_line, _ = _find_block_end_line(san_lines, line)
-        functions.append({
-            "name": name,
-            "line": line,
-            "end_line": end_line,
-            "async": bool(match.group(2)),
-            "parameters": _split_parameters(raw_params),
-            "decorators": [],
-        })
+        functions.append(
+            {
+                "name": name,
+                "line": line,
+                "end_line": end_line,
+                "async": bool(match.group(2)),
+                "parameters": _split_parameters(raw_params),
+                "decorators": [],
+            }
+        )
 
     return {
         "functions": sorted(functions, key=lambda item: (item["line"], item["name"])),
@@ -319,14 +332,16 @@ def _analyze_go(source: str, sanitized: str) -> dict[str, Any]:
     ):
         line = sanitized[: match.start()].count("\n") + 1
         end_line, _ = _find_block_end_line(san_lines, line)
-        functions.append({
-            "name": match.group(1),
-            "line": line,
-            "end_line": end_line,
-            "async": False,
-            "parameters": _split_parameters(match.group(2)),
-            "decorators": [],
-        })
+        functions.append(
+            {
+                "name": match.group(1),
+                "line": line,
+                "end_line": end_line,
+                "async": False,
+                "parameters": _split_parameters(match.group(2)),
+                "decorators": [],
+            }
+        )
 
     return {
         "functions": sorted(functions, key=lambda item: (item["line"], item["name"])),
@@ -353,7 +368,9 @@ def _analyze_java(source: str, sanitized: str) -> dict[str, Any]:
     if pkg_match:
         package_name = pkg_match.group(1)
 
-    for match in re.finditer(r"""^\s*import\s+(?:static\s+)?([A-Za-z_][\w.*]*)\s*;""", sanitized, re.MULTILINE):
+    for match in re.finditer(
+        r"""^\s*import\s+(?:static\s+)?([A-Za-z_][\w.*]*)\s*;""", sanitized, re.MULTILINE
+    ):
         imports.add(match.group(1))
 
     for match in re.finditer(
@@ -396,14 +413,16 @@ def _analyze_java(source: str, sanitized: str) -> dict[str, Any]:
             method_details.append(detail)
             functions.append(detail)
 
-        classes.append({
-            "name": cls_name,
-            "line": line,
-            "end_line": end_line,
-            "methods": [m["name"] for m in method_details],
-            "method_details": method_details,
-            "bases": [base] if base else [],
-        })
+        classes.append(
+            {
+                "name": cls_name,
+                "line": line,
+                "end_line": end_line,
+                "methods": [m["name"] for m in method_details],
+                "method_details": method_details,
+                "bases": [base] if base else [],
+            }
+        )
 
     return {
         "functions": sorted(functions, key=lambda item: (item["line"], item["name"])),
@@ -430,21 +449,25 @@ def _analyze_c_cpp(source: str, sanitized: str, language: str) -> dict[str, Any]
         imports.add(match.group(1))
 
     if language == "C++":
-        for match in re.finditer(r"""\bnamespace\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*\{""", sanitized):
+        for match in re.finditer(
+            r"""\bnamespace\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)\s*\{""", sanitized
+        ):
             namespaces.add(match.group(1))
 
         for match in re.finditer(r"""\bclass\s+([A-Za-z_]\w*)[^{;]*\{""", sanitized):
             cls_name = match.group(1)
             line = sanitized[: match.start()].count("\n") + 1
             end_line, _ = _find_block_end_line(san_lines, line)
-            classes.append({
-                "name": cls_name,
-                "line": line,
-                "end_line": end_line,
-                "methods": [],
-                "method_details": [],
-                "bases": [],
-            })
+            classes.append(
+                {
+                    "name": cls_name,
+                    "line": line,
+                    "end_line": end_line,
+                    "methods": [],
+                    "method_details": [],
+                    "bases": [],
+                }
+            )
 
     for match in re.finditer(r"""\bstruct\s+([A-Za-z_]\w*)[^{;]*\{""", sanitized):
         line = sanitized[: match.start()].count("\n") + 1
@@ -462,14 +485,16 @@ def _analyze_c_cpp(source: str, sanitized: str, language: str) -> dict[str, Any]
             continue
         line = sanitized[: match.start()].count("\n") + 1
         end_line, _ = _find_block_end_line(san_lines, line)
-        functions.append({
-            "name": name,
-            "line": line,
-            "end_line": end_line,
-            "async": False,
-            "parameters": _split_parameters(match.group(2)),
-            "decorators": [],
-        })
+        functions.append(
+            {
+                "name": name,
+                "line": line,
+                "end_line": end_line,
+                "async": False,
+                "parameters": _split_parameters(match.group(2)),
+                "decorators": [],
+            }
+        )
 
     return {
         "functions": sorted(functions, key=lambda item: (item["line"], item["name"])),
@@ -517,7 +542,9 @@ def analyze_source_file(file_path: Path, language: str) -> dict[str, Any]:
 
     sanitized = _strip_comments_and_strings(source)
     if not _has_balanced_braces(sanitized):
-        result["errors"].append("Unbalanced braces detected; structural extraction may be incomplete.")
+        result["errors"].append(
+            "Unbalanced braces detected; structural extraction may be incomplete."
+        )
 
     if language in {"JavaScript", "TypeScript"}:
         extracted = _analyze_js_ts(source, sanitized, language)

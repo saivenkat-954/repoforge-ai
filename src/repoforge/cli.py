@@ -1,10 +1,9 @@
-
 import argparse
 import sys
 from pathlib import Path
 
-from repoforge.pipeline import run_pipeline
 from repoforge.exporter import export_report
+from repoforge.pipeline import run_pipeline
 
 
 def generate_command(args):
@@ -13,9 +12,7 @@ def generate_command(args):
 
     try:
         if not repository.exists() or not repository.is_dir():
-            raise ValueError(
-                f"Invalid repository directory: {repository}"
-            )
+            raise ValueError(f"Invalid repository directory: {repository}")
 
         print("\n===================================")
         print("           REPOFORGE AI")
@@ -109,9 +106,7 @@ def generate_command(args):
 def main():
     parser = argparse.ArgumentParser(
         prog="repoforge",
-        description=(
-            "Generate and validate coding tasks from software repositories."
-        ),
+        description=("Generate and validate coding tasks from software repositories."),
     )
 
     subparsers = parser.add_subparsers(

@@ -1,9 +1,7 @@
-
 from collections.abc import Mapping
 from typing import Any
 
 from repoforge.task_generation.schemas import Difficulty
-
 
 COMPLEXITY_KEYWORDS = {
     "authentication",
@@ -83,19 +81,14 @@ def assess_difficulty(task: Mapping[str, Any]) -> dict[str, Any]:
     # Engineering complexity signals
     task_text = f"{title} {description}".lower()
 
-    matched_keywords = sorted(
-        keyword
-        for keyword in COMPLEXITY_KEYWORDS
-        if keyword in task_text
-    )
+    matched_keywords = sorted(keyword for keyword in COMPLEXITY_KEYWORDS if keyword in task_text)
 
     complexity_points = min(len(matched_keywords), 3)
 
     if complexity_points:
         score += complexity_points
         reasons.append(
-            f"Complex engineering concepts "
-            f"({', '.join(matched_keywords)}): +{complexity_points}"
+            f"Complex engineering concepts ({', '.join(matched_keywords)}): +{complexity_points}"
         )
 
     if score <= 3:

@@ -1,24 +1,23 @@
-
 import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
-from pathlib import Path
-from repoforge.task_generation.evidence_detector import (
-    detect_category_evidence,
-)
-from repoforge.scorer import score_tasks
-from repoforge.validator import validate_tasks
 
-from repoforge.task_generation.schemas import (
-    CodingTask,
-    Difficulty,
-)
+from repoforge.scorer import score_tasks
 from repoforge.task_generation.difficulty import assess_difficulty
 from repoforge.task_generation.diversity import (
     calculate_diversity_score,
     find_similar_tasks,
 )
+from repoforge.task_generation.evidence_detector import (
+    detect_category_evidence,
+)
+from repoforge.task_generation.schemas import (
+    CodingTask,
+    Difficulty,
+)
+from repoforge.validator import validate_tasks
 
 TASK_TEMPLATES = [
     {
@@ -155,12 +154,14 @@ TASK_TEMPLATES = [
     },
 ]
 
+
 def _normalize_task(task: Mapping[str, Any] | CodingTask) -> dict:
     """Convert an existing task into a JSON-compatible dictionary."""
     if isinstance(task, CodingTask):
         return task.model_dump(mode="json")
 
     return dict(task)
+
 
 def _select_target_details(
     candidate: Mapping[str, Any],
@@ -177,37 +178,46 @@ def _select_target_details(
 
     for function in functions:
         if isinstance(function, Mapping) and function.get("name"):
-            targets.append({
-                "kind": "function",
-                **dict(function),
-            })
+            targets.append(
+                {
+                    "kind": "function",
+                    **dict(function),
+                }
+            )
 
     for cls in classes:
         if isinstance(cls, Mapping) and cls.get("name"):
-            targets.append({
-                "kind": "class",
-                **dict(cls),
-            })
+            targets.append(
+                {
+                    "kind": "class",
+                    **dict(cls),
+                }
+            )
 
     if not targets:
         for interface in interfaces:
             if isinstance(interface, Mapping) and interface.get("name"):
-                targets.append({
-                    "kind": "interface",
-                    **dict(interface),
-                })
+                targets.append(
+                    {
+                        "kind": "interface",
+                        **dict(interface),
+                    }
+                )
 
         for struct in structs:
             if isinstance(struct, Mapping) and struct.get("name"):
-                targets.append({
-                    "kind": "struct",
-                    **dict(struct),
-                })
+                targets.append(
+                    {
+                        "kind": "struct",
+                        **dict(struct),
+                    }
+                )
 
     if not targets:
         return None
 
     return targets[index % len(targets)]
+
 
 def _build_target_context(
     target: Mapping[str, Any],
@@ -228,20 +238,12 @@ def _build_target_context(
     parameters = target.get("parameters", [])
 
     if parameters:
-        context += (
-            " Discovered parameters: "
-            + ", ".join(str(item) for item in parameters)
-            + "."
-        )
+        context += " Discovered parameters: " + ", ".join(str(item) for item in parameters) + "."
 
     bases = target.get("bases", [])
 
     if bases:
-        context += (
-            " Discovered base classes: "
-            + ", ".join(str(item) for item in bases)
-            + "."
-        )
+        context += " Discovered base classes: " + ", ".join(str(item) for item in bases) + "."
 
     docstring = target.get("docstring")
 
@@ -249,6 +251,7 @@ def _build_target_context(
         context += f" Existing documentation: {docstring.strip()}"
 
     return context
+
 
 def _order_diverse_opportunities(
     opportunities: Sequence[Mapping[str, Any]],
@@ -345,9 +348,7 @@ def _build_evidence_task_content(
     if not isinstance(evidence_items, Sequence):
         evidence_items = []
     evidence_lines = [
-        f"- {item.strip()}"
-        for item in evidence_items[:5]
-        if isinstance(item, str) and item.strip()
+        f"- {item.strip()}" for item in evidence_items[:5] if isinstance(item, str) and item.strip()
     ]
     evidence_text = "\n".join(evidence_lines) or (
         "- The analyzer identified a structural or source-level signal."
@@ -367,17 +368,35 @@ def _build_evidence_task_content(
             "behavior; do not invent undocumented product requirements."
         )
         requirements = [
-            f"Inspect the implementation and documented contract of {target_label} in `{file_name}`.",
-            f"Define one additional behavior for {target_label} with explicit inputs, outputs, and edge cases before coding.",
-            f"Add focused tests for {target_label} and preserve existing supported behavior in `{file_name}`.",
+            (
+                f"Inspect the implementation and documented contract "
+                f"of {target_label} in `{file_name}`."
+            ),
+            (
+                f"Define one additional behavior for {target_label} with "
+                "explicit inputs, outputs, and edge cases before coding."
+            ),
+            (
+                f"Add focused tests for {target_label} and preserve "
+                f"existing supported behavior in `{file_name}`."
+            ),
         ]
         criteria = [
-            f"The added behavior in {target_label} produces documented outputs for valid inputs.",
-            f"Automated tests for `{file_name}` verify the new behavior in {target_label} and preserve existing behavior.",
+            (f"The added behavior in {target_label} produces documented outputs for valid inputs."),
+            (
+                f"Automated tests for `{file_name}` verify the new behavior "
+                f"in {target_label} and preserve existing behavior."
+            ),
         ]
         scenarios = [
-            f"Invoke {target_label} in `{file_name}` with representative valid input and assert the expected return value.",
-            f"Invoke {target_label} with boundary or invalid input and run existing `{file_name}` tests.",
+            (
+                f"Invoke {target_label} in `{file_name}` with representative "
+                "valid input and assert the expected return value."
+            ),
+            (
+                f"Invoke {target_label} with boundary or invalid input "
+                f"and run existing `{file_name}` tests."
+            ),
         ]
     elif category == "bug_fix":
         if "incomplete" in evidence_key or "marker" in evidence_key or "todo" in evidence_key:
@@ -406,16 +425,34 @@ def _build_evidence_task_content(
             )
         requirements = [
             f"Trace {target_label} in `{file_name}` through its callers and existing tests.",
-            f"Define the expected behavior for the identified incomplete or failing path in {target_label}.",
-            f"Add a regression test for `{file_name}` that fails before the fix and passes after it.",
+            (
+                f"Define the expected behavior for the identified incomplete "
+                f"or failing path in {target_label}."
+            ),
+            (
+                f"Add a regression test for `{file_name}` that fails before "
+                "the fix and passes after it."
+            ),
         ]
         criteria = [
-            f"{target_label} in `{file_name}` returns the expected result or raises the documented error for the reproduced case.",
-            f"A regression test covers {target_label}, and existing `{file_name}` behavior is preserved.",
+            (
+                f"{target_label} in `{file_name}` returns the expected result "
+                "or raises the documented error for the reproduced case."
+            ),
+            (
+                f"A regression test covers {target_label}, and existing "
+                f"`{file_name}` behavior is preserved."
+            ),
         ]
         scenarios = [
-            f"Reproduce the incomplete or failing path in {target_label} and assert the corrected outcome.",
-            f"Run valid-input and related regression tests for `{file_name}` to confirm no regressions.",
+            (
+                f"Reproduce the incomplete or failing path in {target_label} "
+                "and assert the corrected outcome."
+            ),
+            (
+                f"Run valid-input and related regression tests for `{file_name}` "
+                "to confirm no regressions."
+            ),
         ]
     elif category == "refactoring":
         title = (
@@ -430,17 +467,32 @@ def _build_evidence_task_content(
             "and avoid behavior changes."
         )
         requirements = [
-            f"Map the responsibilities and observable behavior of {target_label} before changing its structure.",
+            (
+                f"Map the responsibilities and observable behavior of {target_label} "
+                "before changing its structure."
+            ),
             "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
             "Keep public signatures, return values, exceptions, and side effects compatible.",
         ]
         criteria = [
-            f"The refactored {target_label} in `{file_name}` preserves its documented behavior and public interface.",
-            f"Existing tests for `{file_name}` pass, with focused tests covering any newly separated logic in {target_label}.",
+            (
+                f"The refactored {target_label} in `{file_name}` preserves its "
+                "documented behavior and public interface."
+            ),
+            (
+                f"Existing tests for `{file_name}` pass, with focused tests "
+                f"covering any newly separated logic in {target_label}."
+            ),
         ]
         scenarios = [
-            f"Run existing tests that exercise {target_label} in `{file_name}` before and after the refactor.",
-            f"Test each extracted or reorganized path of {target_label} with representative inputs.",
+            (
+                f"Run existing tests that exercise {target_label} in `{file_name}` "
+                "before and after the refactor."
+            ),
+            (
+                f"Test each extracted or reorganized path of {target_label} "
+                "with representative inputs."
+            ),
         ]
     elif category == "api":
         title = (
@@ -454,17 +506,38 @@ def _build_evidence_task_content(
             "for validation, status codes, response structure, and error handling."
         )
         requirements = [
-            f"Inspect the route registration and current request/response behavior for {target_label} in `{file_name}`.",
-            f"Define required, optional, malformed, and boundary request fields for {target_label}.",
-            f"Add route-level tests for {target_label} covering successful and unsuccessful requests.",
+            (
+                f"Inspect the route registration and current request/response "
+                f"behavior for {target_label} in `{file_name}`."
+            ),
+            (
+                f"Define required, optional, malformed, and boundary request "
+                f"fields for {target_label}."
+            ),
+            (
+                f"Add route-level tests for {target_label} covering successful "
+                "and unsuccessful requests."
+            ),
         ]
         criteria = [
-            f"Valid requests to {target_label} return the expected status code and response structure.",
-            f"Missing or malformed request data to {target_label} raises or returns a consistent client error.",
+            (
+                f"Valid requests to {target_label} return the expected status "
+                "code and response structure."
+            ),
+            (
+                f"Missing or malformed request data to {target_label} raises "
+                "or returns a consistent client error."
+            ),
         ]
         scenarios = [
-            f"Send a valid request to {target_label} in `{file_name}` and assert its status code and response body.",
-            f"Send requests with missing and malformed fields to {target_label} and assert the error response.",
+            (
+                f"Send a valid request to {target_label} in `{file_name}` "
+                "and assert its status code and response body."
+            ),
+            (
+                f"Send requests with missing and malformed fields to {target_label} "
+                "and assert the error response."
+            ),
         ]
     elif category == "security":
         if "sensitive" in evidence_key or "operation" in evidence_key:
@@ -494,16 +567,31 @@ def _build_evidence_task_content(
             )
         requirements = [
             "Trace the input or sensitive operation to determine whether the data is trusted.",
-            "Define validation and safe failure behavior consistent with the application's existing contract.",
+            (
+                "Define validation and safe failure behavior consistent with "
+                "the application's existing contract."
+            ),
             "Add tests for malformed or hostile input and for valid input.",
         ]
         criteria = [
-            f"Untrusted or malformed input to {target_label} in `{file_name}` is rejected or handled safely at the relevant boundary.",
-            f"Tests for {target_label} demonstrate safe failure behavior while preserving supported valid-input behavior.",
+            (
+                f"Untrusted or malformed input to {target_label} in `{file_name}` "
+                "is rejected or handled safely at the relevant boundary."
+            ),
+            (
+                f"Tests for {target_label} demonstrate safe failure behavior "
+                "while preserving supported valid-input behavior."
+            ),
         ]
         scenarios = [
-            f"Exercise {target_label} in `{file_name}` with malformed or hostile input and verify safe handling.",
-            f"Exercise {target_label} in `{file_name}` with valid input and verify normal behavior is preserved.",
+            (
+                f"Exercise {target_label} in `{file_name}` with malformed or "
+                "hostile input and verify safe handling."
+            ),
+            (
+                f"Exercise {target_label} in `{file_name}` with valid input "
+                "and verify normal behavior is preserved."
+            ),
         ]
     elif category == "performance":
         if "loop" in evidence_key or "complex" in evidence_key:
@@ -535,12 +623,24 @@ def _build_evidence_task_content(
             "If a bottleneck is confirmed, reduce unnecessary work without changing results.",
         ]
         criteria = [
-            f"A benchmark or repeatable measurement documents the baseline and optimization effect for {target_label} in `{file_name}`.",
-            f"{target_label} in `{file_name}` produces equivalent results for representative and boundary inputs.",
+            (
+                "A benchmark or repeatable measurement documents the baseline and "
+                f"optimization effect for {target_label} in `{file_name}`."
+            ),
+            (
+                f"{target_label} in `{file_name}` produces equivalent results "
+                "for representative and boundary inputs."
+            ),
         ]
         scenarios = [
-            f"Measure {target_label} in `{file_name}` with small and representative larger inputs.",
-            f"Compare output correctness and performance measurements of {target_label} before and after any change.",
+            (
+                f"Measure {target_label} in `{file_name}` with small and "
+                "representative larger inputs."
+            ),
+            (
+                f"Compare output correctness and performance measurements of "
+                f"{target_label} before and after any change."
+            ),
         ]
     else:
         title = f"Investigate repository signal in {file_name}"
@@ -555,7 +655,10 @@ def _build_evidence_task_content(
             "Add focused tests for any implemented change.",
         ]
         criteria = [
-            "The investigation records a reproducible finding or explains why no code change is warranted.",
+            (
+                "The investigation records a reproducible finding or explains "
+                "why no code change is warranted."
+            ),
             "Any implemented change is covered by automated tests and preserves existing behavior.",
         ]
         scenarios = [
@@ -640,38 +743,26 @@ def generate_tasks(
         raise ValueError("count must be an integer")
 
     if not 1 <= count <= len(TASK_TEMPLATES):
-        raise ValueError(
-            f"count must be between 1 and {len(TASK_TEMPLATES)}"
-        )
+        raise ValueError(f"count must be between 1 and {len(TASK_TEMPLATES)}")
 
     candidate_files = repository_context.get("candidate_files", [])
 
     if not candidate_files:
-        raise ValueError(
-            "Repository context must contain candidate source files"
-        )
+        raise ValueError("Repository context must contain candidate source files")
 
-    existing = [
-        _normalize_task(task)
-        for task in (existing_tasks or [])
-    ]
+    existing = [_normalize_task(task) for task in (existing_tasks or [])]
 
-    generated = []
+    generated: list[dict[str, Any]] = []
     skipped_duplicates = 0
 
-    templates_by_category = {
-        template["category"]: template
-        for template in TASK_TEMPLATES
-    }
+    templates_by_category = {template["category"]: template for template in TASK_TEMPLATES}
 
     evidence_mode = any(
-        "source_excerpt" in candidate
-        or "function_details" in candidate
+        "source_excerpt" in candidate or "function_details" in candidate
         for candidate in candidate_files
     )
 
     opportunities = []
-
 
     if evidence_mode:
         for candidate in candidate_files:
@@ -681,17 +772,19 @@ def generate_tasks(
                 continue
 
             for finding in detect_category_evidence(candidate):
-                category = finding.get("category")
+                category = str(finding.get("category") or "")
                 template = templates_by_category.get(category)
 
                 if template is None:
                     continue
 
-                opportunities.append({
-                    "candidate": candidate,
-                    "template": template,
-                    "finding": finding,
-                })
+                opportunities.append(
+                    {
+                        "candidate": candidate,
+                        "template": template,
+                        "finding": finding,
+                    }
+                )
 
     if not opportunities:
         evidence_mode = False
@@ -699,17 +792,16 @@ def generate_tasks(
         for index, template in enumerate(TASK_TEMPLATES):
             candidate = candidate_files[index % len(candidate_files)]
 
-            opportunities.append({
-                "candidate": candidate,
-                "template": template,
-                "finding": None,
-            })
-
+            opportunities.append(
+                {
+                    "candidate": candidate,
+                    "template": template,
+                    "finding": None,
+                }
+            )
 
     ordered_opportunities = (
-        _order_diverse_opportunities(opportunities)
-        if evidence_mode
-        else opportunities
+        _order_diverse_opportunities(opportunities) if evidence_mode else opportunities
     )
 
     for opportunity in ordered_opportunities:
@@ -732,16 +824,15 @@ def generate_tasks(
             target_symbol = finding.get("target_symbol")
 
             if target_symbol:
-                possible_targets = (
-                    list(candidate.get("function_details", []))
-                    + list(candidate.get("class_details", []))
+                possible_targets = list(candidate.get("function_details", [])) + list(
+                    candidate.get("class_details", [])
                 )
 
                 target_details = next(
                     (
-                        item for item in possible_targets
-                        if isinstance(item, Mapping)
-                        and item.get("name") == target_symbol
+                        item
+                        for item in possible_targets
+                        if isinstance(item, Mapping) and item.get("name") == target_symbol
                     ),
                     None,
                 )
@@ -778,7 +869,10 @@ def generate_tasks(
             and candidate_language != "Python"
         ):
             task_content["requirements"] = list(task_content["requirements"]) + [
-                f"Keep {candidate_language} module exports, types, and interfaces consistent with the repository."
+                (
+                    f"Keep {candidate_language} module exports, types, and interfaces "
+                    "consistent with the repository."
+                )
             ]
 
         title = task_content["title"]
@@ -799,10 +893,7 @@ def generate_tasks(
             "difficulty": Difficulty.EASY.value,
             "relevant_files": list(dict.fromkeys(relevant_files)),
             "requirements": task_content["requirements"],
-            "acceptance_criteria": [
-                {"description": item}
-                for item in task_content["criteria"]
-            ],
+            "acceptance_criteria": [{"description": item} for item in task_content["criteria"]],
             "test_scenarios": task_content["scenarios"],
         }
 
@@ -849,14 +940,8 @@ def generate_tasks(
 
         validation_status = "completed"
 
-        generated_by_id = {
-            task["task_id"]: task
-            for task in generated
-        }
-        duplicate_by_id = {
-            pair["task_id"]: pair
-            for pair in validation.get("duplicate_pairs", [])
-        }
+        generated_by_id = {task["task_id"]: task for task in generated}
+        duplicate_by_id = {pair["task_id"]: pair for pair in validation.get("duplicate_pairs", [])}
 
         verified_tasks = []
         for result in validation["results"]:
@@ -899,8 +984,7 @@ def generate_tasks(
             "all_passed": False,
             "results": [],
             "message": (
-                "Independent validation was skipped because "
-                "repository_path was not provided."
+                "Independent validation was skipped because repository_path was not provided."
             ),
         }
 
@@ -928,10 +1012,7 @@ def generate_tasks(
         primary_quality_report = quality_report
         verification_success_rate = 0.0
 
-    quality_by_id = {
-        result["task_id"]: result
-        for result in quality_report["results"]
-    }
+    quality_by_id = {result["task_id"]: result for result in quality_report["results"]}
 
     for task in generated:
         quality = quality_by_id.get(task["task_id"])
@@ -941,10 +1022,7 @@ def generate_tasks(
             task["quality_grade"] = quality["grade"]
             task["quality_recommendations"] = quality["recommendations"]
 
-    verified_by_id = {
-        result["task_id"]: result
-        for result in verified_quality_report["results"]
-    }
+    verified_by_id = {result["task_id"]: result for result in verified_quality_report["results"]}
     for task in verified_tasks:
         quality = verified_by_id.get(task.get("task_id")) or quality_by_id.get(task.get("task_id"))
 
@@ -963,19 +1041,14 @@ def generate_tasks(
     ]
 
     return {
-        "repository": repository_context.get(
-            "repository", "unknown"
-        ),
+        "repository": repository_context.get("repository", "unknown"),
         "requested_count": count,
         "generated_count": len(generated),
-        "generation_mode": (
-            "evidence_driven" if evidence_mode else "legacy_templates"
-        ),
+        "generation_mode": ("evidence_driven" if evidence_mode else "legacy_templates"),
         "evidence_opportunities": len(opportunities),
         "skipped_duplicates": skipped_duplicates,
         "tasks": generated,
         "diversity": diversity,
-
         "validation_status": validation_status,
         "validation": validation,
         "verification_success_rate": verification_success_rate,
@@ -983,7 +1056,6 @@ def generate_tasks(
         "verified_tasks": verified_tasks,
         "rejected_count": len(rejected_tasks),
         "rejected_tasks": rejected_tasks,
-
         "quality_report": quality_report,
         "verified_quality_report": verified_quality_report,
         "all_generated_average_quality_score": quality_report["average_score"],
@@ -998,6 +1070,7 @@ def generate_tasks(
         "task_quality_scores": quality_report["results"],
         "recommendations": recommendations,
     }
+
 
 def _select_related_test_file(
     candidate: Mapping[str, Any],
@@ -1018,34 +1091,21 @@ def _select_related_test_file(
 
     source_module = ".".join(source_parts).lower()
 
-    candidate_functions = {
-        str(name).lower()
-        for name in candidate.get("functions", [])
-        if name
-    }
+    candidate_functions = {str(name).lower() for name in candidate.get("functions", []) if name}
 
-    candidate_classes = {
-        str(name).lower()
-        for name in candidate.get("classes", [])
-        if name
-    }
+    candidate_classes = {str(name).lower() for name in candidate.get("classes", []) if name}
 
     matches = []
 
     for test in test_file_details:
         test_path = str(test.get("path", ""))
         test_name = Path(test_path).name.lower()
-        test_stem = Path(test_name).stem
 
         imports = {
-            str(module).replace("/", ".").lower()
-            for module in test.get("imports", [])
-            if module
+            str(module).replace("/", ".").lower() for module in test.get("imports", []) if module
         }
 
-        source_excerpt = str(
-            test.get("source_excerpt", "")
-        )
+        source_excerpt = str(test.get("source_excerpt", ""))
 
         score = 0
 
@@ -1076,10 +1136,7 @@ def _select_related_test_file(
             if (
                 imported_module == source_module
                 or imported_module.endswith("." + source_module)
-                or (
-                    imported_parts
-                    and imported_parts[-1] == source_stem
-                )
+                or (imported_parts and imported_parts[-1] == source_stem)
             ):
                 score += 10
                 break
@@ -1093,12 +1150,7 @@ def _select_related_test_file(
             ):
                 referenced_functions += 1
 
-            if (
-                f"test_{function_name}" in {
-                    str(name).lower()
-                    for name in test.get("functions", [])
-                }
-            ):
+            if f"test_{function_name}" in {str(name).lower() for name in test.get("functions", [])}:
                 score += 4
 
         score += min(referenced_functions, 2) * 2
@@ -1112,10 +1164,7 @@ def _select_related_test_file(
 
         matches.append((score, test_path))
 
-    qualified_matches = [
-        match for match in matches
-        if match[0] >= 6
-    ]
+    qualified_matches = [match for match in matches if match[0] >= 6]
 
     if not qualified_matches:
         return None
@@ -1127,10 +1176,7 @@ def _select_related_test_file(
 
     best_score, best_path = qualified_matches[0]
 
-    if (
-        len(qualified_matches) > 1
-        and qualified_matches[1][0] == best_score
-    ):
+    if len(qualified_matches) > 1 and qualified_matches[1][0] == best_score:
         return None
 
     return best_path

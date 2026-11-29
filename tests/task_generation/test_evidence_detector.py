@@ -20,18 +20,13 @@ def test_does_not_treat_existing_function_as_feature_opportunity():
 
     findings = detect_category_evidence(candidate)
 
-    assert not any(
-        item["category"] == "feature"
-        for item in findings
-    )
+    assert not any(item["category"] == "feature" for item in findings)
 
 
 def test_detects_incomplete_implementation_marker():
     candidate = {
         "source_excerpt": (
-            "def process_data(data):\n"
-            "    # TODO: implement validation\n"
-            "    return data\n"
+            "def process_data(data):\n    # TODO: implement validation\n    return data\n"
         ),
         "function_details": [],
         "class_details": [],
@@ -63,10 +58,7 @@ def test_detects_large_function_for_refactoring():
 
     findings = detect_category_evidence(candidate)
 
-    assert any(
-        item["category"] == "refactoring"
-        for item in findings
-    )
+    assert any(item["category"] == "refactoring" for item in findings)
 
 
 def test_detects_api_route_decorator():
@@ -87,28 +79,20 @@ def test_detects_api_route_decorator():
     findings = detect_category_evidence(candidate)
 
     assert any(
-        item["category"] == "api"
-        and item["target_symbol"] == "get_users"
-        for item in findings
+        item["category"] == "api" and item["target_symbol"] == "get_users" for item in findings
     )
 
 
 def test_generic_request_variable_is_not_a_security_finding():
     candidate = {
-        "source_excerpt": (
-            "def process(request):\n"
-            "    return request.data\n"
-        ),
+        "source_excerpt": ("def process(request):\n    return request.data\n"),
         "function_details": [],
         "class_details": [],
     }
 
     findings = detect_category_evidence(candidate)
 
-    assert not any(
-        item["category"] == "security"
-        for item in findings
-    )
+    assert not any(item["category"] == "security" for item in findings)
 
 
 def test_detects_nested_loops_as_performance_signal():
@@ -143,10 +127,7 @@ def test_detects_nested_loops_as_performance_signal():
 
 def test_does_not_invent_feature_security_or_performance_findings():
     candidate = {
-        "source_excerpt": (
-            "def add(a, b):\n"
-            "    return a + b\n"
-        ),
+        "source_excerpt": ("def add(a, b):\n    return a + b\n"),
         "function_details": [
             {
                 "name": "add",
@@ -184,8 +165,7 @@ def test_detects_untrusted_input_reaching_open():
     findings = detect_category_evidence(candidate)
 
     assert any(
-        item["category"] == "security"
-        and item["evidence_type"] == "untrusted_file_path"
+        item["category"] == "security" and item["evidence_type"] == "untrusted_file_path"
         for item in findings
     )
 
@@ -204,18 +184,14 @@ def test_does_not_flag_constant_file_path_as_security():
     findings = detect_category_evidence(candidate)
 
     assert not any(
-        item["category"] == "security"
-        and item["evidence_type"] == "untrusted_file_path"
+        item["category"] == "security" and item["evidence_type"] == "untrusted_file_path"
         for item in findings
     )
 
 
 def test_detects_database_execute_as_review_signal():
     candidate = {
-        "source_excerpt": (
-            "def load_user(cursor):\n"
-            "    cursor.execute('SELECT * FROM users')\n"
-        ),
+        "source_excerpt": ("def load_user(cursor):\n    cursor.execute('SELECT * FROM users')\n"),
         "function_details": [],
         "class_details": [],
     }
@@ -223,7 +199,6 @@ def test_detects_database_execute_as_review_signal():
     findings = detect_category_evidence(candidate)
 
     assert any(
-        item["category"] == "security"
-        and item["evidence_type"] == "database_operation"
+        item["category"] == "security" and item["evidence_type"] == "database_operation"
         for item in findings
     )

@@ -1,4 +1,3 @@
-
 import pytest
 
 from repoforge.task_generation.evidence_detector import detect_category_evidence
@@ -43,7 +42,7 @@ pattern = re.compile(r"\\b(eval|exec|pickle\\.loads)\\b")
     [
         'result = eval("1 + 1")',
         'exec("print(1)")',
-        'import pickle\nresult = pickle.loads(payload)',
+        "import pickle\nresult = pickle.loads(payload)",
     ],
 )
 def test_detects_actual_sensitive_operations(source):
@@ -80,8 +79,7 @@ def test_detects_evidence_beyond_12kb_excerpt_limit(tmp_path):
     from repoforge.task_generation.context_builder import build_context
 
     padding = "\n".join(
-        f"def helper_{index}(value):\n    return value + {index}\n"
-        for index in range(300)
+        f"def helper_{index}(value):\n    return value + {index}\n" for index in range(300)
     )
     tail = (
         "\ndef late_handler(request):\n"
@@ -130,12 +128,14 @@ def test_oversized_file_is_handled_explicitly(tmp_path):
     big_file = tmp_path / "huge.py"
     big_file.write_text("# " + ("x" * 1_000_050), encoding="utf-8")
 
-    findings = detect_category_evidence({
-        "path": "huge.py",
-        "repository_path": str(tmp_path),
-        "source_excerpt": "eval('1')",
-        "function_details": [],
-    })
+    findings = detect_category_evidence(
+        {
+            "path": "huge.py",
+            "repository_path": str(tmp_path),
+            "source_excerpt": "eval('1')",
+            "function_details": [],
+        }
+    )
     assert findings == []
 
 
@@ -150,10 +150,7 @@ def safe_reader():
         return handle.read()
 """
     findings = analyze(source)
-    assert not any(
-        f["evidence_type"] == "untrusted_file_path"
-        for f in findings
-    )
+    assert not any(f["evidence_type"] == "untrusted_file_path" for f in findings)
 
 
 def test_taint_analysis_flags_untrusted_path_and_ignores_safe_constructed_path():
@@ -169,10 +166,7 @@ def safe_loader(data):
     return safe_path.read_text()
 """
     findings = analyze(source)
-    unsafe_findings = [
-        f for f in findings
-        if f["evidence_type"] == "untrusted_file_path"
-    ]
+    unsafe_findings = [f for f in findings if f["evidence_type"] == "untrusted_file_path"]
     assert len(unsafe_findings) == 1
     assert unsafe_findings[0]["target_symbol"] == "unsafe_loader"
 
@@ -187,8 +181,7 @@ def db_worker(cursor, query):
 """
     findings = analyze(source)
     assert any(
-        f["evidence_type"] == "incomplete_implementation_marker"
-        and f["target_symbol"] is None
+        f["evidence_type"] == "incomplete_implementation_marker" and f["target_symbol"] is None
         for f in findings
     )
     assert any(
@@ -197,7 +190,6 @@ def db_worker(cursor, query):
         for f in findings
     )
     assert any(
-        f["evidence_type"] == "database_operation"
-        and f["target_symbol"] == "db_worker"
+        f["evidence_type"] == "database_operation" and f["target_symbol"] == "db_worker"
         for f in findings
     )

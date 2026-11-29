@@ -1,6 +1,6 @@
-from repoforge.validator import validate_task, validate_tasks
-
 import pytest
+
+from repoforge.validator import validate_task, validate_tasks
 
 
 @pytest.mark.parametrize(
@@ -41,10 +41,7 @@ def test_duplicate_task_ids_are_detected(tmp_path):
 
     assert result["passed"] == 1
     assert result["failed"] == 1
-    assert any(
-        "task_id" in error.lower()
-        for error in result["results"][1]["errors"]
-    )
+    assert any("task_id" in error.lower() for error in result["results"][1]["errors"])
 
 
 def test_similarity_considers_full_task_content(tmp_path):
@@ -76,6 +73,7 @@ def test_similarity_considers_full_task_content(tmp_path):
     assert result["duplicate_pairs"] == []
     assert result["passed"] == 2
 
+
 def make_valid_task(file_path="src/example.py", task_id="task-001"):
     return {
         "task_id": task_id,
@@ -86,20 +84,10 @@ def make_valid_task(file_path="src/example.py", task_id="task-001"):
         ),
         "difficulty": "medium",
         "relevant_files": [file_path],
-        "requirements": [
-            "Validate incoming values before processing each request."
-        ],
+        "requirements": ["Validate incoming values before processing each request."],
         "acceptance_criteria": [
-            {
-                "description": (
-                    "Invalid input returns a clear validation error."
-                )
-            },
-            {
-                "description": (
-                    "Valid input continues through the processing workflow."
-                )
-            },
+            {"description": ("Invalid input returns a clear validation error.")},
+            {"description": ("Valid input continues through the processing workflow.")},
         ],
         "test_scenarios": [
             "Submit an invalid value and verify the validation error.",
@@ -124,10 +112,7 @@ def test_missing_relevant_file_fails(tmp_path):
     result = validate_task(make_valid_task(), tmp_path)
 
     assert result["passed"] is False
-    assert any(
-        "does not exist" in error
-        for error in result["errors"]
-    )
+    assert any("does not exist" in error for error in result["errors"])
 
 
 def test_path_traversal_fails(tmp_path):
@@ -137,10 +122,7 @@ def test_path_traversal_fails(tmp_path):
     )
 
     assert result["passed"] is False
-    assert any(
-        "Unsafe" in error or "outside repository" in error
-        for error in result["errors"]
-    )
+    assert any("Unsafe" in error or "outside repository" in error for error in result["errors"])
 
 
 def test_invalid_schema_fails(tmp_path):
@@ -150,10 +132,7 @@ def test_invalid_schema_fails(tmp_path):
     result = validate_task(task, tmp_path)
 
     assert result["passed"] is False
-    assert any(
-        "Schema validation failed" in error
-        for error in result["errors"]
-    )
+    assert any("Schema validation failed" in error for error in result["errors"])
 
 
 def test_vague_requirement_fails(tmp_path):
@@ -167,10 +146,7 @@ def test_vague_requirement_fails(tmp_path):
     result = validate_task(task, tmp_path)
 
     assert result["passed"] is False
-    assert any(
-        "Requirement" in error
-        for error in result["errors"]
-    )
+    assert any("Requirement" in error for error in result["errors"])
 
 
 def test_duplicate_tasks_are_detected(tmp_path):
@@ -191,10 +167,7 @@ def test_duplicate_tasks_are_detected(tmp_path):
     assert result["results"][0]["passed"] is True
     assert result["results"][1]["passed"] is False
 
-    assert any(
-        "duplicate" in error.lower()
-        for error in result["results"][1]["errors"]
-    )
+    assert any("duplicate" in error.lower() for error in result["results"][1]["errors"])
 
 
 def test_empty_task_list(tmp_path):

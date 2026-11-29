@@ -1,6 +1,5 @@
-
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
 IGNORED_DIRS = {
     ".git",
@@ -37,11 +36,11 @@ def scan_repository(repo_path: str) -> dict:
     if not root.exists() or not root.is_dir():
         raise ValueError("Invalid repository directory")
 
-    files = []
-    language_counts = Counter()
-    test_files = []
-    config_files = []
-    source_directories = set()
+    files: list[str] = []
+    language_counts: Counter[str] = Counter()
+    test_files: list[str] = []
+    config_files: list[str] = []
+    source_directories: set[str] = set()
 
     for path in root.rglob("*"):
         relative = path.relative_to(root)

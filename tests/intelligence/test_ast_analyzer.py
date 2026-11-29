@@ -1,11 +1,6 @@
-
-from pathlib import Path
-
 from repoforge.intelligence.ast_analyzer import (
     PythonASTAnalyzer,
-    analyze_python_repository,
 )
-
 
 
 def test_extracts_function_implementation_metadata(tmp_path):
@@ -20,11 +15,7 @@ def calculate_score(value: int, multiplier: float = 2.0) -> float:
 
     result = PythonASTAnalyzer().analyze_file(file)
 
-    function = next(
-        item
-        for item in result["functions"]
-        if item["name"] == "calculate_score"
-    )
+    function = next(item for item in result["functions"] if item["name"] == "calculate_score")
 
     assert function["parameters"] == ["value", "multiplier"]
     assert function["return_annotation"] == "float"

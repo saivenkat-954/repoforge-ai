@@ -17,16 +17,10 @@ def _make_json_serializable(value: Any) -> Any:
         return _make_json_serializable(value.model_dump(mode="json"))
 
     if isinstance(value, dict):
-        return {
-            str(key): _make_json_serializable(item)
-            for key, item in value.items()
-        }
+        return {str(key): _make_json_serializable(item) for key, item in value.items()}
 
     if isinstance(value, (list, tuple)):
-        return [
-            _make_json_serializable(item)
-            for item in value
-        ]
+        return [_make_json_serializable(item) for item in value]
 
     return value
 
@@ -70,6 +64,31 @@ def export_markdown(
     tasks = generation.get("tasks", [])
     context = report.get("context_summary", {})
 
+    all_gen_avg = generation.get(
+        "all_generated_average_quality_score",
+        generation.get("average_quality_score", 0),
+    )
+    grade_dist = (
+        ", ".join(f"{k}: {v}" for k, v in generation.get("grade_distribution", {}).items())
+        or "None"
+    )
+    cat_dist = (
+        ", ".join(f"{k}: {v}" for k, v in generation.get("category_distribution", {}).items())
+        or "None"
+    )
+
+    all_gen_avg = generation.get(
+        "all_generated_average_quality_score",
+        generation.get("average_quality_score", 0),
+    )
+    grade_dist = (
+        ", ".join(f"{k}: {v}" for k, v in generation.get("grade_distribution", {}).items()) or "None"
+    )
+    cat_dist = (
+        ", ".join(f"{k}: {v}" for k, v in generation.get("category_distribution", {}).items())
+        or "None"
+    )
+
     lines = [
         "# RepoForge AI — Coding Task Report",
         "",
@@ -91,31 +110,33 @@ def export_markdown(
         f"- Rejected tasks: {generation.get('rejected_count', 0)}",
         f"- Verification success rate: {generation.get('verification_success_rate', 0.0)}%",
         f"- Average quality score (verified tasks): {generation.get('average_quality_score', 0)}",
-        f"- Average quality score (all generated): {generation.get('all_generated_average_quality_score', generation.get('average_quality_score', 0))}",
+        f"- Average quality score (all generated): {all_gen_avg}",
         f"- Quality grade: {generation.get('quality_grade', 'unrated')}",
         f"- Semantic diversity score: {generation.get('diversity', {}).get('score', 0.0)}",
-        f"- Grade distribution: {', '.join(f'{k}: {v}' for k, v in generation.get('grade_distribution', {}).items()) or 'None'}",
-        f"- Category distribution: {', '.join(f'{k}: {v}' for k, v in generation.get('category_distribution', {}).items()) or 'None'}",
+        f"- Grade distribution: {grade_dist}",
+        f"- Category distribution: {cat_dist}",
         "",
         "## Generated Tasks",
         "",
     ]
 
     for index, task in enumerate(tasks, start=1):
-        lines.extend([
-            f"### {index}. {task.get('title', 'Untitled task')}",
-            "",
-            f"- **Task ID:** {task.get('task_id', 'N/A')}",
-            f"- **Difficulty:** {task.get('difficulty', 'N/A')}",
-            f"- **Category:** {task.get('category', 'N/A')}",
-            f"- **Quality score:** {task.get('quality_score', 'N/A')}",
-            f"- **Quality grade:** {task.get('quality_grade', 'N/A')}",
-            "",
-            task.get("description", "No description available."),
-            "",
-            "**Relevant files**",
-            "",
-        ])
+        lines.extend(
+            [
+                f"### {index}. {task.get('title', 'Untitled task')}",
+                "",
+                f"- **Task ID:** {task.get('task_id', 'N/A')}",
+                f"- **Difficulty:** {task.get('difficulty', 'N/A')}",
+                f"- **Category:** {task.get('category', 'N/A')}",
+                f"- **Quality score:** {task.get('quality_score', 'N/A')}",
+                f"- **Quality grade:** {task.get('quality_grade', 'N/A')}",
+                "",
+                task.get("description", "No description available."),
+                "",
+                "**Relevant files**",
+                "",
+            ]
+        )
 
         for path in task.get("relevant_files", []):
             lines.append(f"- `{path}`")
@@ -150,16 +171,16 @@ def export_markdown(
 
         lines.append("")
 
-    lines.extend([
-        "## Validation Summary",
-        "",
-        f"- Validation status: {generation.get('validation_status', 'Unknown')}",
-    ])
+    lines.extend(
+        [
+            "## Validation Summary",
+            "",
+            f"- Validation status: {generation.get('validation_status', 'Unknown')}",
+        ]
+    )
 
     validation = generation.get("validation", {})
-    lines.append(
-        f"- Validation passed: {validation.get('passed', 'N/A')}"
-    )
+    lines.append(f"- Validation passed: {validation.get('passed', 'N/A')}")
 
     rejected_tasks = generation.get("rejected_tasks", [])
     duplicate_pairs = validation.get("duplicate_pairs", [])
@@ -174,25 +195,26 @@ def export_markdown(
                 lines.append(f"  - Error: {err}")
             dup = rejected.get("duplicate_of")
             if isinstance(dup, dict):
-                lines.append(
-                    f"  - Duplicate of: `{dup.get('similar_to')}` (similarity: {dup.get('similarity')})"
-                )
+                sim_to = dup.get("similar_to")
+                sim_val = dup.get("similarity")
+                lines.append(f"  - Duplicate of: `{sim_to}` (similarity: {sim_val})")
         for pair in duplicate_pairs:
-            if not any(
-                r.get("task_id") == pair.get("task_id")
-                for r in rejected_tasks
-            ):
+            if not any(r.get("task_id") == pair.get("task_id") for r in rejected_tasks):
+                tid = pair.get("task_id")
+                sim_to = pair.get("similar_to")
+                sim_val = pair.get("similarity")
                 lines.append(
-                    f"- Duplicate pair: `{pair.get('task_id')}` similar to `{pair.get('similar_to')}` (similarity: {pair.get('similarity')})"
+                    f"- Duplicate pair: `{tid}` similar to `{sim_to}` (similarity: {sim_val})"
                 )
 
     unsupported = context.get("unsupported_analysis", [])
     if unsupported:
         lines.extend(["", "## Analysis Limitations & Warnings", ""])
         for item in unsupported:
-            lines.append(
-                f"- `{item.get('path', 'unknown')}` ({item.get('language', 'Unknown')}): {item.get('reason', '')}"
-            )
+            path = item.get("path", "unknown")
+            lang = item.get("language", "Unknown")
+            reason = item.get("reason", "")
+            lines.append(f"- `{path}` ({lang}): {reason}")
 
     lines.append("")
     lines.append("---")

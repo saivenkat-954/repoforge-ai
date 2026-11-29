@@ -1,7 +1,5 @@
-
-import pytest
-
 from repoforge.task_generation.context_builder import build_context
+
 
 def test_excludes_init_files_from_test_files(tmp_path):
     init_file = tmp_path / "tests" / "intelligence" / "__init__.py"
@@ -43,8 +41,7 @@ def test_collects_test_file_details(tmp_path):
     test_file.parent.mkdir(parents=True)
 
     test_file.write_text(
-        "def test_get_users():\n"
-        "    assert get_users() == []\n",
+        "def test_get_users():\n    assert get_users() == []\n",
         encoding="utf-8",
     )
 
@@ -102,29 +99,31 @@ def test_preserves_enriched_function_metadata(tmp_path):
 
     source_file = tmp_path / "service.py"
     source_file.write_text(
-        "def get_user(user_id: int) -> str:\n"
-        '    """Retrieve a user."""\n'
-        "    return str(user_id)\n",
+        'def get_user(user_id: int) -> str:\n    """Retrieve a user."""\n    return str(user_id)\n',
         encoding="utf-8",
     )
 
     report = {
         "summary": {"languages": {"Python": 1}},
-        "code_analysis": [{
-            "path": "service.py",
-            "functions": [{
-                "name": "get_user",
-                "line": 1,
-                "end_line": 3,
-                "async": False,
-                "parameters": ["user_id"],
-                "return_annotation": "str",
-                "docstring": "Retrieve a user.",
-                "decorators": [],
-            }],
-            "classes": [],
-            "imports": [],
-        }],
+        "code_analysis": [
+            {
+                "path": "service.py",
+                "functions": [
+                    {
+                        "name": "get_user",
+                        "line": 1,
+                        "end_line": 3,
+                        "async": False,
+                        "parameters": ["user_id"],
+                        "return_annotation": "str",
+                        "docstring": "Retrieve a user.",
+                        "decorators": [],
+                    }
+                ],
+                "classes": [],
+                "imports": [],
+            }
+        ],
     }
 
     context = build_context(tmp_path, report)
@@ -152,23 +151,29 @@ def test_preserves_enriched_class_metadata(tmp_path):
 
     report = {
         "summary": {"languages": {"Python": 1}},
-        "code_analysis": [{
-            "path": "users.py",
-            "functions": [],
-            "classes": [{
-                "name": "UserService",
-                "line": 1,
-                "end_line": 4,
-                "methods": ["get_user"],
-                "method_details": [{
-                    "name": "get_user",
-                    "parameters": ["self", "user_id"],
-                }],
-                "bases": ["BaseService"],
-                "docstring": "User operations.",
-            }],
-            "imports": [],
-        }],
+        "code_analysis": [
+            {
+                "path": "users.py",
+                "functions": [],
+                "classes": [
+                    {
+                        "name": "UserService",
+                        "line": 1,
+                        "end_line": 4,
+                        "methods": ["get_user"],
+                        "method_details": [
+                            {
+                                "name": "get_user",
+                                "parameters": ["self", "user_id"],
+                            }
+                        ],
+                        "bases": ["BaseService"],
+                        "docstring": "User operations.",
+                    }
+                ],
+                "imports": [],
+            }
+        ],
     }
 
     context = build_context(tmp_path, report)
@@ -190,19 +195,20 @@ def test_supports_legacy_string_metadata(tmp_path):
     from repoforge.task_generation.context_builder import build_context
 
     (tmp_path / "legacy.py").write_text(
-        "def main():\n"
-        "    return True\n",
+        "def main():\n    return True\n",
         encoding="utf-8",
     )
 
     report = {
         "summary": {"languages": {"Python": 1}},
-        "code_analysis": [{
-            "path": "legacy.py",
-            "functions": ["main"],
-            "classes": ["LegacyService"],
-            "imports": ["os"],
-        }],
+        "code_analysis": [
+            {
+                "path": "legacy.py",
+                "functions": ["main"],
+                "classes": ["LegacyService"],
+                "imports": ["os"],
+            }
+        ],
     }
 
     context = build_context(tmp_path, report)

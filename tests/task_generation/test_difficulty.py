@@ -1,4 +1,3 @@
-
 import pytest
 
 from repoforge.task_generation.difficulty import assess_difficulty
@@ -10,7 +9,10 @@ def test_classifies_simple_task_as_easy():
         "description": "Correct the formatting of a simple response.",
         "relevant_files": ["src/response.py"],
         "requirements": ["Fix the formatting"],
-        "acceptance_criteria": ["Response uses correct formatting", "Existing behavior is preserved"],
+        "acceptance_criteria": [
+            "Response uses correct formatting",
+            "Existing behavior is preserved",
+        ],
         "test_scenarios": ["Check formatted response", "Check existing behavior"],
     }
 

@@ -1,7 +1,5 @@
-
 from pathlib import Path
 from typing import Any
-
 
 IGNORED_DIRECTORIES = {
     ".git",
@@ -78,9 +76,7 @@ def _is_test_file(relative_path: str) -> bool:
         return False
 
     return any(
-        filename.startswith(pattern)
-        or filename.endswith(pattern)
-        for pattern in TEST_FILE_PATTERNS
+        filename.startswith(pattern) or filename.endswith(pattern) for pattern in TEST_FILE_PATTERNS
     )
 
 
@@ -100,10 +96,7 @@ def _read_source_file(
     if not path.is_relative_to(root):
         return ""
 
-    if any(
-        part in IGNORED_DIRECTORIES
-        for part in path.relative_to(root).parts
-    ):
+    if any(part in IGNORED_DIRECTORIES for part in path.relative_to(root).parts):
         return ""
 
     if not path.is_file():
@@ -124,18 +117,19 @@ def _read_source_file(
 def _get_names(items: list[Any]) -> list[str]:
     """Return names while supporting both AST records and legacy strings."""
 
-    names = []
+    names: list[str] = []
 
     for item in items:
+        raw_name: Any
         if isinstance(item, str):
-            name = item
+            raw_name = item
         elif isinstance(item, dict):
-            name = item.get("name")
+            raw_name = item.get("name")
         else:
             continue
 
-        if isinstance(name, str) and name:
-            names.append(name)
+        if isinstance(raw_name, str) and raw_name:
+            names.append(raw_name)
 
     return names
 
@@ -151,16 +145,18 @@ def _extract_function_details(
         if not isinstance(function, dict):
             continue
 
-        details.append({
-            "name": function.get("name"),
-            "line": function.get("line"),
-            "end_line": function.get("end_line"),
-            "async": function.get("async", False),
-            "parameters": function.get("parameters", []),
-            "return_annotation": function.get("return_annotation"),
-            "docstring": function.get("docstring"),
-            "decorators": function.get("decorators", []),
-        })
+        details.append(
+            {
+                "name": function.get("name"),
+                "line": function.get("line"),
+                "end_line": function.get("end_line"),
+                "async": function.get("async", False),
+                "parameters": function.get("parameters", []),
+                "return_annotation": function.get("return_annotation"),
+                "docstring": function.get("docstring"),
+                "decorators": function.get("decorators", []),
+            }
+        )
 
     return details
 
@@ -176,15 +172,17 @@ def _extract_class_details(
         if not isinstance(cls, dict):
             continue
 
-        details.append({
-            "name": cls.get("name"),
-            "line": cls.get("line"),
-            "end_line": cls.get("end_line"),
-            "methods": cls.get("methods", []),
-            "method_details": cls.get("method_details", []),
-            "bases": cls.get("bases", []),
-            "docstring": cls.get("docstring"),
-        })
+        details.append(
+            {
+                "name": cls.get("name"),
+                "line": cls.get("line"),
+                "end_line": cls.get("end_line"),
+                "methods": cls.get("methods", []),
+                "method_details": cls.get("method_details", []),
+                "bases": cls.get("bases", []),
+                "docstring": cls.get("docstring"),
+            }
+        )
 
     return details
 
@@ -204,15 +202,9 @@ def build_context(
     repository = Path(repository_path).resolve()
 
     if not repository.is_dir():
-        raise ValueError(
-            "Repository path must be a valid directory"
-        )
+        raise ValueError("Repository path must be a valid directory")
 
-    if (
-        isinstance(max_files, bool)
-        or not isinstance(max_files, int)
-        or max_files < 1
-    ):
+    if isinstance(max_files, bool) or not isinstance(max_files, int) or max_files < 1:
         raise ValueError("max_files must be a positive integer")
 
     summary = report.get("summary", {})
@@ -223,7 +215,6 @@ def build_context(
     test_file_details = []
 
     for item in code_analysis:
-
         if not isinstance(item, dict):
             continue
 
@@ -237,10 +228,7 @@ def build_context(
 
         path = Path(relative_path)
 
-        if any(
-            part in IGNORED_DIRECTORIES
-            for part in path.parts
-        ):
+        if any(part in IGNORED_DIRECTORIES for part in path.parts):
             continue
 
         source = _read_source_file(
@@ -272,18 +260,19 @@ def build_context(
 
         # Collect genuine test modules and their implementation evidence.
         if _is_test_file(relative_path):
-
             test_files.append(relative_path)
 
-            test_file_details.append({
-                "path": relative_path,
-                "functions": function_names,
-                "classes": class_names,
-                "function_details": function_details,
-                "class_details": class_details,
-                "imports": imports,
-                "source_excerpt": source,
-            })
+            test_file_details.append(
+                {
+                    "path": relative_path,
+                    "functions": function_names,
+                    "classes": class_names,
+                    "function_details": function_details,
+                    "class_details": class_details,
+                    "imports": imports,
+                    "source_excerpt": source,
+                }
+            )
 
             continue
 
@@ -293,9 +282,7 @@ def build_context(
         if path.name.lower().endswith((".min.js", ".bundle.js")):
             continue
 
-        language = item.get("language") or EXTENSION_TO_LANGUAGE.get(
-            path.suffix.lower(), "Unknown"
-        )
+        language = item.get("language") or EXTENSION_TO_LANGUAGE.get(path.suffix.lower(), "Unknown")
         analysis_mode = item.get(
             "analysis_mode",
             "ast" if language == "Python" else "heuristic_structural",
@@ -304,10 +291,14 @@ def build_context(
         # Prioritize files with meaningful implementation structure.
         interfaces = item.get("interfaces", []) if isinstance(item.get("interfaces"), list) else []
         structs = item.get("structs", []) if isinstance(item.get("structs"), list) else []
-        type_aliases = item.get("type_aliases", []) if isinstance(item.get("type_aliases"), list) else []
+        type_aliases = (
+            item.get("type_aliases", []) if isinstance(item.get("type_aliases"), list) else []
+        )
         exports = item.get("exports", []) if isinstance(item.get("exports"), list) else []
         namespaces = item.get("namespaces", []) if isinstance(item.get("namespaces"), list) else []
-        limitations = item.get("limitations", []) if isinstance(item.get("limitations"), list) else []
+        limitations = (
+            item.get("limitations", []) if isinstance(item.get("limitations"), list) else []
+        )
 
         score = (
             len(function_names) * 2
@@ -317,35 +308,33 @@ def build_context(
             + len(imports)
         )
 
-        candidate_files.append({
-            "path": relative_path,
-            "repository_path": str(repository),
-            "language": language,
-            "analysis_mode": analysis_mode,
-            "score": score,
-            "functions": function_names,
-            "classes": class_names,
-            "interfaces": interfaces,
-            "type_aliases": type_aliases,
-            "structs": structs,
-            "exports": exports,
-            "package": item.get("package"),
-            "namespaces": namespaces,
-            "limitations": limitations,
-            "function_details": function_details,
-            "class_details": class_details,
-            "imports": imports,
-            "errors": item.get("errors", []) if isinstance(item.get("errors"), list) else [],
-            "source_excerpt": source,
-        })
+        candidate_files.append(
+            {
+                "path": relative_path,
+                "repository_path": str(repository),
+                "language": language,
+                "analysis_mode": analysis_mode,
+                "score": score,
+                "functions": function_names,
+                "classes": class_names,
+                "interfaces": interfaces,
+                "type_aliases": type_aliases,
+                "structs": structs,
+                "exports": exports,
+                "package": item.get("package"),
+                "namespaces": namespaces,
+                "limitations": limitations,
+                "function_details": function_details,
+                "class_details": class_details,
+                "imports": imports,
+                "errors": item.get("errors", []) if isinstance(item.get("errors"), list) else [],
+                "source_excerpt": source,
+            }
+        )
 
-    candidate_files.sort(
-        key=lambda item: (-item["score"], item["path"])
-    )
+    candidate_files.sort(key=lambda item: (-item["score"], item["path"]))
 
-    languages = list(
-        summary.get("languages", {}).keys()
-    )
+    languages = list(summary.get("languages", {}).keys())
 
     frameworks = report.get("frameworks", [])
     dependencies = report.get("dependencies", [])

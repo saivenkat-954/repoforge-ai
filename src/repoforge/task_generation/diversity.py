@@ -1,51 +1,67 @@
-
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from difflib import SequenceMatcher
 from typing import Any
 
-
 TASK_CATEGORIES = {
     "feature": (
-        "add", "implement", "create", "introduce", "support",
-        "enable", "build",
+        "add",
+        "implement",
+        "create",
+        "introduce",
+        "support",
+        "enable",
+        "build",
     ),
     "bug_fix": (
-        "fix", "resolve", "correct", "repair", "prevent",
+        "fix",
+        "resolve",
+        "correct",
+        "repair",
+        "prevent",
     ),
     "refactoring": (
-        "refactor", "restructure", "simplify", "reorganize",
+        "refactor",
+        "restructure",
+        "simplify",
+        "reorganize",
         "clean up",
     ),
     "api": (
-        "endpoint", "api", "route", "request", "response",
+        "endpoint",
+        "api",
+        "route",
+        "request",
+        "response",
     ),
     "security": (
-        "authentication", "authorization", "security",
-        "permission", "access control",
+        "authentication",
+        "authorization",
+        "security",
+        "permission",
+        "access control",
     ),
     "performance": (
-        "performance", "optimize", "caching", "cache",
-        "efficient", "latency",
+        "performance",
+        "optimize",
+        "caching",
+        "cache",
+        "efficient",
+        "latency",
     ),
 }
 
 
 def categorize_task(task: Mapping[str, Any]) -> str:
     """Infer a task category from its title and description."""
-    text = (
-        f"{task.get('title', '')} "
-        f"{task.get('description', '')}"
-    ).lower()
+    text = (f"{task.get('title', '')} {task.get('description', '')}").lower()
 
     scores = {
-        category: sum(
-            1 for keyword in keywords if keyword in text
-        )
+        category: sum(1 for keyword in keywords if keyword in text)
         for category, keywords in TASK_CATEGORIES.items()
     }
 
-    best_category = max(scores, key=scores.get)
+    best_category = max(scores, key=lambda cat: scores[cat])
 
     if scores[best_category] == 0:
         return "general"
@@ -155,10 +171,12 @@ def find_similar_tasks(
         )
 
         if similarity >= threshold:
-            matches.append({
-                "task_id": existing.get("task_id"),
-                "similarity": round(similarity, 4),
-            })
+            matches.append(
+                {
+                    "task_id": existing.get("task_id"),
+                    "similarity": round(similarity, 4),
+                }
+            )
 
     return matches
 
@@ -176,43 +194,28 @@ def calculate_diversity_score(
         }
 
     categories = [
-        task.get("category")
-        if task.get("category") in TASK_CATEGORIES
-        else categorize_task(task)
+        task.get("category") if task.get("category") in TASK_CATEGORIES else categorize_task(task)
         for task in tasks
     ]
 
     distribution = Counter(categories)
     unique_categories = len(distribution)
 
-    category_coverage = (
-        unique_categories / len(TASK_CATEGORIES)
-    )
+    category_coverage = unique_categories / len(TASK_CATEGORIES)
 
     total = len(categories)
-    proportions = [
-        count / total
-        for count in distribution.values()
-    ]
+    proportions = [count / total for count in distribution.values()]
 
-    concentration = sum(
-        proportion ** 2
-        for proportion in proportions
-    )
+    concentration = sum(proportion**2 for proportion in proportions)
 
     balance_score = 1 - concentration
 
     if len(distribution) == 1:
         balance_score = 0.0
 
-    normalized_balance = (
-        balance_score / (1 - 1 / len(TASK_CATEGORIES))
-    )
+    normalized_balance = balance_score / (1 - 1 / len(TASK_CATEGORIES))
 
-    score = (
-        category_coverage * 0.5
-        + normalized_balance * 0.5
-    ) * 100
+    score = (category_coverage * 0.5 + normalized_balance * 0.5) * 100
 
     return {
         "score": round(score, 2),

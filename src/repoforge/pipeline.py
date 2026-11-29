@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +18,7 @@ def run_pipeline(
     repository = Path(repository_path).resolve()
 
     if not repository.exists() or not repository.is_dir():
-        raise ValueError(
-            f"Invalid repository directory: {repository}"
-        )
+        raise ValueError(f"Invalid repository directory: {repository}")
 
     if isinstance(count, bool) or not isinstance(count, int):
         raise ValueError("Task count must be an integer")
@@ -34,9 +31,7 @@ def run_pipeline(
             raise ValueError("existing_tasks must be a list")
 
         if not all(isinstance(task, dict) for task in existing_tasks):
-            raise ValueError(
-                "Every existing task must be a dictionary"
-            )
+            raise ValueError("Every existing task must be a dictionary")
 
     # Stage 1: Repository intelligence
     intelligence_report = analyze_repository(repository)
@@ -57,13 +52,9 @@ def run_pipeline(
     generated_count = generation_report.get("generated_count", 0)
     verified_count = generation_report.get("verified_count", 0)
     rejected_count = generation_report.get("rejected_count", 0)
-    validation_status = generation_report.get(
-        "validation_status", "unknown"
-    )
+    validation_status = generation_report.get("validation_status", "unknown")
 
-    unsupported_analysis = repository_context.get(
-        "unsupported_analysis", []
-    )
+    unsupported_analysis = repository_context.get("unsupported_analysis", [])
 
     if (
         validation_status != "completed"
@@ -83,13 +74,9 @@ def run_pipeline(
         "context_summary": {
             "languages": repository_context["languages"],
             "frameworks": repository_context["frameworks"],
-            "candidate_files": len(
-                repository_context["candidate_files"]
-            ),
+            "candidate_files": len(repository_context["candidate_files"]),
             "test_files": len(repository_context["test_files"]),
-            "capabilities": repository_context[
-                "available_capabilities"
-            ],
+            "capabilities": repository_context["available_capabilities"],
             "unsupported_analysis": unsupported_analysis,
         },
         "generation": generation_report,
@@ -98,28 +85,16 @@ def run_pipeline(
             "generated_tasks": generated_count,
             "verified_tasks": verified_count,
             "rejected_tasks": rejected_count,
-            "verification_success_rate": generation_report.get(
-                "verification_success_rate", 0.0
-            ),
+            "verification_success_rate": generation_report.get("verification_success_rate", 0.0),
             "validation_status": validation_status,
-            "average_quality_score": generation_report.get(
-                "average_quality_score"
-            ),
+            "average_quality_score": generation_report.get("average_quality_score"),
             "all_generated_average_quality_score": generation_report.get(
                 "all_generated_average_quality_score"
             ),
-            "quality_grade": generation_report.get(
-                "quality_grade"
-            ),
-            "grade_distribution": generation_report.get(
-                "grade_distribution", {}
-            ),
-            "category_distribution": generation_report.get(
-                "category_distribution", {}
-            ),
-            "diversity_score": generation_report.get("diversity", {}).get(
-                "score", 0.0
-            ),
+            "quality_grade": generation_report.get("quality_grade"),
+            "grade_distribution": generation_report.get("grade_distribution", {}),
+            "category_distribution": generation_report.get("category_distribution", {}),
+            "diversity_score": generation_report.get("diversity", {}).get("score", 0.0),
             "unsupported_analysis_count": len(unsupported_analysis),
         },
     }

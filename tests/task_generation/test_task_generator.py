@@ -1,4 +1,3 @@
-
 import pytest
 
 from repoforge.task_generation.schemas import CodingTask
@@ -36,10 +35,7 @@ def test_generates_tasks_from_single_candidate_file(repository_context):
     result = generate_tasks(repository_context, count=3)
 
     assert result["generated_count"] == 3
-    assert all(
-        "src/app.py" in task["relevant_files"]
-        for task in result["tasks"]
-    )
+    assert all("src/app.py" in task["relevant_files"] for task in result["tasks"])
 
 
 def test_includes_difficulty_and_diversity(repository_context):
@@ -73,17 +69,18 @@ def test_rejects_boolean_task_count(repository_context):
         generate_tasks(repository_context, count=True)
 
 
-
 def test_skips_duplicate_tasks(repository_context):
-    existing_tasks = [{
-        "task_id": "existing-1",
-        "title": "Extend functionality in app.py",
-        "description": (
-            "Implement a meaningful extension to the existing "
-            "functionality in src/app.py. Preserve existing behavior "
-            "while adding clearly defined and testable capabilities."
-        ),
-    }]
+    existing_tasks = [
+        {
+            "task_id": "existing-1",
+            "title": "Extend functionality in app.py",
+            "description": (
+                "Implement a meaningful extension to the existing "
+                "functionality in src/app.py. Preserve existing behavior "
+                "while adding clearly defined and testable capabilities."
+            ),
+        }
+    ]
 
     result = generate_tasks(
         repository_context,
@@ -162,7 +159,9 @@ def test_generated_tasks_with_distinct_symbols_pass_validation(tmp_path):
     src_dir = tmp_path / "src"
     src_dir.mkdir()
     (src_dir / "billing.py").write_text(
-        "def calculate_invoice_totals(subtotal, tax_rate, discount, currency, region, customer_tier, rounding_mode):\n"
+        "def calculate_invoice_totals(\n"
+        "    subtotal, tax_rate, discount, currency, region, customer_tier, rounding_mode\n"
+        "):\n"
         '    """Compute final invoice totals across regional tax rules and tier discounts."""\n'
         "    return subtotal\n",
         encoding="utf-8",
@@ -197,7 +196,10 @@ def test_generated_tasks_with_distinct_symbols_pass_validation(tmp_path):
                             "customer_tier",
                             "rounding_mode",
                         ],
-                        "docstring": "Compute final invoice totals across regional tax rules and tier discounts.",
+                        "docstring": (
+                            "Compute final invoice totals across regional tax rules "
+                            "and tier discounts."
+                        ),
                         "decorators": [],
                     }
                 ],

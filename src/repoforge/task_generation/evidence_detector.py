@@ -8,7 +8,6 @@ from typing import Any
 
 from repoforge.intelligence.ast_analyzer import MAX_FILE_SIZE
 
-
 CATEGORY_THRESHOLDS = {
     "feature": 0.40,
     "bug_fix": 0.40,
@@ -139,11 +138,7 @@ def _line_evidence(source: str, line_numbers: set[int]) -> list[str]:
 
 
 def _names_in(node: ast.AST) -> set[str]:
-    return {
-        child.id.lower()
-        for child in ast.walk(node)
-        if isinstance(child, ast.Name)
-    }
+    return {child.id.lower() for child in ast.walk(node) if isinstance(child, ast.Name)}
 
 
 def _is_database_execute(call: ast.Call) -> bool:
@@ -187,10 +182,7 @@ def _is_file_call(call: ast.Call) -> bool:
         return True
 
     if isinstance(call.func, ast.Attribute):
-        return (
-            call.func.attr in _PATH_METHODS
-            and _is_path_receiver(call.func.value)
-        )
+        return call.func.attr in _PATH_METHODS and _is_path_receiver(call.func.value)
 
     return False
 
@@ -214,10 +206,7 @@ def _is_untrusted_path_use(
         if keyword.arg not in {"mode", "encoding", "errors"}
     )
 
-    return any(
-        _names_in(argument) & tainted_names
-        for argument in relevant_arguments
-    )
+    return any(_names_in(argument) & tainted_names for argument in relevant_arguments)
 
 
 def _resolve_analysis_source(candidate: Mapping[str, Any]) -> tuple[str, str | None]:
@@ -227,15 +216,19 @@ def _resolve_analysis_source(candidate: Mapping[str, Any]) -> tuple[str, str | N
     """
     errors = candidate.get("errors", [])
     if isinstance(errors, list) and any(
-        isinstance(err, str) and "size limit" in err.lower()
-        for err in errors
+        isinstance(err, str) and "size limit" in err.lower() for err in errors
     ):
         return "", "File exceeds analysis size limit"
 
     repo_path_raw = candidate.get("repository_path")
     relative_raw = candidate.get("path")
 
-    if isinstance(repo_path_raw, str) and repo_path_raw and isinstance(relative_raw, str) and relative_raw:
+    if (
+        isinstance(repo_path_raw, str)
+        and repo_path_raw
+        and isinstance(relative_raw, str)
+        and relative_raw
+    ):
         normalized = relative_raw.strip().replace("\\", "/")
         posix_rel = PurePosixPath(normalized)
         if not posix_rel.is_absolute() and ".." not in posix_rel.parts:
@@ -304,11 +297,7 @@ def _collect_function_tainted_names(
             if value is None:
                 continue
 
-            targets = (
-                node.targets
-                if isinstance(node, ast.Assign)
-                else [node.target]
-            )
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             value_uses_tainted = bool(_names_in(value) & {name.lower() for name in tainted})
 
             for target in targets:
@@ -376,11 +365,13 @@ def _get_source_evidence(source: str) -> dict[str, Any]:
 
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                ast_functions.append({
-                    "name": node.name,
-                    "line": node.lineno,
-                    "end_line": node.end_lineno,
-                })
+                ast_functions.append(
+                    {
+                        "name": node.name,
+                        "line": node.lineno,
+                        "end_line": node.end_lineno,
+                    }
+                )
                 tainted = _collect_function_tainted_names(node)
                 tainted_lower = {name.lower() for name in tainted}
                 for child in _iter_function_scope_nodes(node):
@@ -397,10 +388,7 @@ def _get_source_evidence(source: str) -> dict[str, Any]:
                 exception = node.exc
                 if isinstance(exception, ast.Call):
                     exception = exception.func
-                if (
-                    isinstance(exception, ast.Name)
-                    and exception.id == "NotImplementedError"
-                ):
+                if isinstance(exception, ast.Name) and exception.id == "NotImplementedError":
                     incomplete_lines.add(node.lineno)
 
             if not isinstance(node, ast.Call):
@@ -470,8 +458,8 @@ def _nested_loop_findings(
 
     class LoopVisitor(ast.NodeVisitor):
         def __init__(self) -> None:
-            self.function_stack = []
-            self.loop_stack = []
+            self.function_stack: list[str] = []
+            self.loop_stack: list[ast.AST] = []
 
         def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
             self.function_stack.append(node.name)
@@ -485,15 +473,13 @@ def _nested_loop_findings(
 
         def _visit_loop(self, node: ast.AST) -> None:
             if self.loop_stack:
-                findings.append({
-                    "target_symbol": (
-                        self.function_stack[-1]
-                        if self.function_stack
-                        else None
-                    ),
-                    "line": getattr(node, "lineno", None),
-                    "depth": len(self.loop_stack) + 1,
-                })
+                findings.append(
+                    {
+                        "target_symbol": (self.function_stack[-1] if self.function_stack else None),
+                        "line": getattr(node, "lineno", None),
+                        "depth": len(self.loop_stack) + 1,
+                    }
+                )
 
             self.loop_stack.append(node)
             for child in ast.iter_child_nodes(node):
@@ -599,17 +585,19 @@ def _detect_non_python_evidence(
         if identity in seen:
             return
         seen.add(identity)
-        findings.append({
-            "category": category,
-            "evidence_type": evidence_type,
-            "analysis_basis": "heuristic_structural",
-            "language": language,
-            "target_symbol": target_symbol,
-            "source_path": source_path,
-            "rationale": rationale,
-            "confidence": confidence,
-            "evidence_items": evidence_items,
-        })
+        findings.append(
+            {
+                "category": category,
+                "evidence_type": evidence_type,
+                "analysis_basis": "heuristic_structural",
+                "language": language,
+                "target_symbol": target_symbol,
+                "source_path": source_path,
+                "rationale": rationale,
+                "confidence": confidence,
+                "evidence_items": evidence_items,
+            }
+        )
 
     # 1. Structural complexity from extracted function metrics
     for function in functions:
@@ -631,7 +619,10 @@ def _detect_non_python_evidence(
                 "refactoring",
                 "function_complexity_indicator",
                 name,
-                f"Heuristic structural analysis in {language} indicates a large or wide-parameter function.",
+                (
+                    f"Heuristic structural analysis in {language} "
+                    "indicates a large or wide-parameter function."
+                ),
                 0.65,
                 evidence_items,
             )
@@ -714,15 +705,19 @@ def detect_category_evidence(
             functions=functions,
         )
 
-    source_evidence = _get_source_evidence(source) if not size_error else {
-        "incomplete_markers": [],
-        "input_boundaries": [],
-        "sensitive_operations": [],
-        "database_operations": [],
-        "unsafe_file_operations": [],
-        "ast_functions": [],
-        "syntax_error": None,
-    }
+    source_evidence = (
+        _get_source_evidence(source)
+        if not size_error
+        else {
+            "incomplete_markers": [],
+            "input_boundaries": [],
+            "sensitive_operations": [],
+            "database_operations": [],
+            "unsafe_file_operations": [],
+            "ast_functions": [],
+            "syntax_error": None,
+        }
+    )
     target_functions = functions or source_evidence["ast_functions"]
     findings = []
     seen = set()
@@ -750,15 +745,17 @@ def detect_category_evidence(
 
         seen.add(identity)
 
-        findings.append({
-            "category": category,
-            "evidence_type": evidence_type,
-            "target_symbol": target_symbol,
-            "source_path": source_path,
-            "rationale": rationale,
-            "confidence": confidence,
-            "evidence_items": evidence_items,
-        })
+        findings.append(
+            {
+                "category": category,
+                "evidence_type": evidence_type,
+                "target_symbol": target_symbol,
+                "source_path": source_path,
+                "rationale": rationale,
+                "confidence": confidence,
+                "evidence_items": evidence_items,
+            }
+        )
 
     def group_by_function(
         entries: list[tuple[int, str]],
@@ -774,8 +771,7 @@ def detect_category_evidence(
             "bug_fix",
             "incomplete_implementation_marker",
             symbol,
-            "The source contains an explicit incomplete-work marker "
-            "that warrants investigation.",
+            "The source contains an explicit incomplete-work marker that warrants investigation.",
             0.75,
             lines[:5],
         )
@@ -798,9 +794,7 @@ def detect_category_evidence(
             evidence_items.append(f"Function spans {line_count} lines")
 
         if parameter_count >= 7:
-            evidence_items.append(
-                f"Function has {parameter_count} parameters"
-            )
+            evidence_items.append(f"Function has {parameter_count} parameters")
 
         if evidence_items:
             add_finding(
@@ -818,11 +812,7 @@ def detect_category_evidence(
             continue
 
         name = function.get("name")
-        if (
-            isinstance(name, str)
-            and name
-            and _has_route_decorator(function)
-        ):
+        if isinstance(name, str) and name and _has_route_decorator(function):
             decorators = function.get("decorators", [])
 
             add_finding(
@@ -832,10 +822,7 @@ def detect_category_evidence(
                 "The function uses a recognized route decorator "
                 "and is an API behavior extension point.",
                 0.85,
-                [
-                    item for item in decorators
-                    if isinstance(item, str)
-                ],
+                [item for item in decorators if isinstance(item, str)],
             )
 
     for symbol, lines in group_by_function(source_evidence["sensitive_operations"]).items():
@@ -875,17 +862,13 @@ def detect_category_evidence(
 
     loop_findings = _nested_loop_findings(source) if not size_error else []
 
-    grouped_loops = {}
+    grouped_loops: dict[str | None, list[dict[str, Any]]] = {}
     for item in loop_findings:
         symbol = item["target_symbol"]
         grouped_loops.setdefault(symbol, []).append(item)
 
     for symbol, items in grouped_loops.items():
-        line_numbers = {
-            item["line"]
-            for item in items
-            if isinstance(item["line"], int)
-        }
+        line_numbers = {item["line"] for item in items if isinstance(item["line"], int)}
         evidence_items = _line_evidence(source, line_numbers)
 
         add_finding(
@@ -895,9 +878,7 @@ def detect_category_evidence(
             "Nested loops were detected in this scope. Review iteration "
             "cost and input-size behavior before proposing optimization.",
             0.60,
-            evidence_items[:5] or [
-                f"Nested loop count: {len(items)}"
-            ],
+            evidence_items[:5] or [f"Nested loop count: {len(items)}"],
         )
 
     return findings

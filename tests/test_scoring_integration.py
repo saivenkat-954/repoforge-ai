@@ -1,4 +1,3 @@
-
 from repoforge.task_generation.task_generator import generate_tasks
 
 
@@ -13,9 +12,7 @@ def test_generated_tasks_include_quality_scores(tmp_path):
     context = {
         "repository": "scoring-test-repo",
         "repository_path": str(tmp_path),
-        "candidate_files": [
-            {"path": "src/example.py"}
-        ],
+        "candidate_files": [{"path": "src/example.py"}],
         "test_files": [],
     }
 
@@ -40,9 +37,7 @@ def test_generated_tasks_include_quality_scores(tmp_path):
 def test_quality_scores_are_available_without_validation_path():
     context = {
         "repository": "no-validation-repo",
-        "candidate_files": [
-            {"path": "src/example.py"}
-        ],
+        "candidate_files": [{"path": "src/example.py"}],
         "test_files": [],
     }
 
@@ -57,9 +52,7 @@ def test_quality_scores_are_available_without_validation_path():
 def test_quality_recommendations_have_task_ids():
     context = {
         "repository": "recommendation-test-repo",
-        "candidate_files": [
-            {"path": "src/example.py"}
-        ],
+        "candidate_files": [{"path": "src/example.py"}],
         "test_files": [],
     }
 
@@ -84,23 +77,27 @@ def test_verified_only_metrics_exclude_rejected_tasks(tmp_path, monkeypatch):
         results = []
         for idx, task in enumerate(tasks):
             if idx == 0:
-                results.append({
-                    "task_id": task["task_id"],
-                    "passed": True,
-                    "status": "passed",
-                    "errors": [],
-                    "warnings": [],
-                    "validated_task": task,
-                })
+                results.append(
+                    {
+                        "task_id": task["task_id"],
+                        "passed": True,
+                        "status": "passed",
+                        "errors": [],
+                        "warnings": [],
+                        "validated_task": task,
+                    }
+                )
             else:
-                results.append({
-                    "task_id": task["task_id"],
-                    "passed": False,
-                    "status": "failed",
-                    "errors": ["Simulated rejection"],
-                    "warnings": [],
-                    "validated_task": None,
-                })
+                results.append(
+                    {
+                        "task_id": task["task_id"],
+                        "passed": False,
+                        "status": "failed",
+                        "errors": ["Simulated rejection"],
+                        "warnings": [],
+                        "validated_task": None,
+                    }
+                )
         return {
             "total_tasks": len(tasks),
             "passed": 1,
@@ -123,7 +120,13 @@ def test_verified_only_metrics_exclude_rejected_tasks(tmp_path, monkeypatch):
                 "functions": ["handler"],
                 "classes": [],
                 "function_details": [
-                    {"name": "handler", "line": 1, "end_line": 3, "parameters": ["request"], "decorators": []}
+                    {
+                        "name": "handler",
+                        "line": 1,
+                        "end_line": 3,
+                        "parameters": ["request"],
+                        "decorators": [],
+                    }
                 ],
                 "class_details": [],
                 "source_excerpt": (source_dir / "app.py").read_text(encoding="utf-8"),

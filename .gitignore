@@ -222,5 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+.idea/
+.vscode/
 # RepoForge generated reports
 output/

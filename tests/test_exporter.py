@@ -1,6 +1,5 @@
-
 import json
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from repoforge.exporter import (
@@ -10,7 +9,7 @@ from repoforge.exporter import (
 )
 
 
-class SampleDifficulty(str, Enum):
+class SampleDifficulty(StrEnum):
     EASY = "easy"
 
 
@@ -45,12 +44,8 @@ def sample_report():
                     "quality_grade": "excellent",
                     "relevant_files": ["src/validator.py"],
                     "requirements": ["Reject invalid repository paths."],
-                    "acceptance_criteria": [
-                        {"description": "Invalid paths must be rejected."}
-                    ],
-                    "test_scenarios": [
-                        "Test with an invalid repository path."
-                    ],
+                    "acceptance_criteria": [{"description": "Invalid paths must be rejected."}],
+                    "test_scenarios": ["Test with an invalid repository path."],
                     "quality_recommendations": [],
                 }
             ],
@@ -122,9 +117,7 @@ def test_export_markdown_includes_rejected_tasks_and_unsupported_warnings(tmp_pa
     ]
     report["generation"]["validation"] = {
         "passed": 1,
-        "duplicate_pairs": [
-            {"task_id": "RF-BAD001", "similar_to": "TASK-001", "similarity": 0.91}
-        ],
+        "duplicate_pairs": [{"task_id": "RF-BAD001", "similar_to": "TASK-001", "similarity": 0.91}],
     }
 
     output_file = export_markdown(report, tmp_path)

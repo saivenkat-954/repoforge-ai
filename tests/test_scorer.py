@@ -1,4 +1,3 @@
-
 import pytest
 
 from repoforge.scorer import score_task, score_tasks
@@ -28,11 +27,7 @@ def sample_task():
                     "without creating a user account."
                 )
             },
-            {
-                "description": (
-                    "Valid registration input must create a user successfully."
-                )
-            },
+            {"description": ("Valid registration input must create a user successfully.")},
         ],
         "test_scenarios": [
             "Submit a registration request with an invalid email address.",
@@ -55,9 +50,7 @@ def repository_context():
     }
 
 
-def test_score_task_returns_expected_structure(
-    sample_task, repository_context
-):
+def test_score_task_returns_expected_structure(sample_task, repository_context):
     result = score_task(sample_task, repository_context)
 
     assert result["task_id"] == "TASK-001"
@@ -72,9 +65,7 @@ def test_score_task_returns_expected_structure(
     assert "recommendations" in result
 
 
-def test_all_scoring_dimensions_are_present(
-    sample_task, repository_context
-):
+def test_all_scoring_dimensions_are_present(sample_task, repository_context):
     result = score_task(sample_task, repository_context)
 
     expected = {
@@ -89,35 +80,24 @@ def test_all_scoring_dimensions_are_present(
     assert set(result["dimensions"]) == expected
 
 
-def test_scoring_weights_total_100(
-    sample_task, repository_context
-):
+def test_scoring_weights_total_100(sample_task, repository_context):
     result = score_task(sample_task, repository_context)
 
-    total_weight = sum(
-        dimension["weight"]
-        for dimension in result["dimensions"].values()
-    )
+    total_weight = sum(dimension["weight"] for dimension in result["dimensions"].values())
 
     assert total_weight == 100
 
 
-def test_repository_relevance_uses_context(
-    sample_task, repository_context
-):
+def test_repository_relevance_uses_context(sample_task, repository_context):
     result = score_task(sample_task, repository_context)
 
-    assert (
-        result["dimensions"]["repository_relevance"]["score"] == 100
-    )
+    assert result["dimensions"]["repository_relevance"]["score"] == 100
 
 
 def test_missing_repository_context_is_reported(sample_task):
     result = score_task(sample_task)
 
-    assert (
-        result["dimensions"]["repository_relevance"]["score"] == 50
-    )
+    assert result["dimensions"]["repository_relevance"]["score"] == 50
     assert result["recommendations"]
 
 
@@ -152,29 +132,20 @@ def test_invalid_task_type_raises_error():
         score_task("not a valid task")
 
 
-def test_vague_term_detection_uses_word_boundaries(
-    sample_task, repository_context
-):
+def test_vague_term_detection_uses_word_boundaries(sample_task, repository_context):
     sample_task["description"] = (
-        "The request handler processes registration requests "
-        "and validates incoming user data."
+        "The request handler processes registration requests and validates incoming user data."
     )
 
     result = score_task(sample_task, repository_context)
 
-    assert not any(
-        "handle" in recommendation
-        for recommendation in result["recommendations"]
-    )
+    assert not any("handle" in recommendation for recommendation in result["recommendations"])
 
 
-def test_non_observable_acceptance_criteria_reduce_score(
-    sample_task, repository_context
-):
+def test_non_observable_acceptance_criteria_reduce_score(sample_task, repository_context):
     sample_task["acceptance_criteria"][0] = {
         "description": (
-            "The feature should be useful and reliable "
-            "for users in normal operating conditions."
+            "The feature should be useful and reliable for users in normal operating conditions."
         )
     }
 
@@ -184,8 +155,7 @@ def test_non_observable_acceptance_criteria_reduce_score(
 
     assert criteria_score < 100
     assert any(
-        "observable" in recommendation.lower()
-        for recommendation in result["recommendations"]
+        "observable" in recommendation.lower() for recommendation in result["recommendations"]
     )
 
 

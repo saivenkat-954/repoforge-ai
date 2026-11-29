@@ -1,16 +1,14 @@
-
 from __future__ import annotations
 
 import math
-
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, Iterable
+from typing import Any
 
 from pydantic import ValidationError
 
 from repoforge.task_generation.diversity import calculate_task_similarity
 from repoforge.task_generation.schemas import CodingTask
-
 
 VAGUE_REQUIREMENTS = {
     "make it better",
@@ -38,9 +36,7 @@ def _to_dict(task: Any) -> dict[str, Any]:
     if isinstance(task, dict):
         return task
 
-    raise TypeError(
-        "Task must be a dictionary or CodingTask instance"
-    )
+    raise TypeError("Task must be a dictionary or CodingTask instance")
 
 
 def _validate_repository_path(
@@ -85,37 +81,25 @@ def _validate_relevant_files(
             or windows_path.drive
             or ".." in posix_path.parts
         ):
-            errors.append(
-                f"Unsafe relevant file path: {raw_path}"
-            )
+            errors.append(f"Unsafe relevant file path: {raw_path}")
             continue
 
         try:
-            resolved_path = (
-                repository / Path(*posix_path.parts)
-            ).resolve()
+            resolved_path = (repository / Path(*posix_path.parts)).resolve()
 
             if not resolved_path.is_relative_to(repository):
-                errors.append(
-                    f"Relevant file resolves outside repository: {raw_path}"
-                )
+                errors.append(f"Relevant file resolves outside repository: {raw_path}")
                 continue
 
             if not resolved_path.exists():
-                errors.append(
-                    f"Relevant file does not exist: {raw_path}"
-                )
+                errors.append(f"Relevant file does not exist: {raw_path}")
                 continue
 
             if not resolved_path.is_file():
-                errors.append(
-                    f"Relevant path is not a file: {raw_path}"
-                )
+                errors.append(f"Relevant path is not a file: {raw_path}")
 
         except (OSError, ValueError, RuntimeError):
-            errors.append(
-                f"Could not safely resolve relevant file: {raw_path}"
-            )
+            errors.append(f"Could not safely resolve relevant file: {raw_path}")
 
     return errors
 
@@ -134,48 +118,27 @@ def _validate_task_content(
     ):
         normalized = requirement.strip().lower().rstrip(".")
 
-        if (
-            len(normalized) < 12
-            or normalized in VAGUE_REQUIREMENTS
-        ):
-            errors.append(
-                f"Requirement {index} is too vague or too short"
-            )
+        if len(normalized) < 12 or normalized in VAGUE_REQUIREMENTS:
+            errors.append(f"Requirement {index} is too vague or too short")
 
     for index, criterion in enumerate(
         task.acceptance_criteria,
         start=1,
     ):
-        normalized = (
-            criterion.description.strip().lower().rstrip(".")
-        )
+        normalized = criterion.description.strip().lower().rstrip(".")
 
-        if (
-            len(normalized) < 15
-            or normalized in VAGUE_CRITERIA
-        ):
-            errors.append(
-                f"Acceptance criterion {index} "
-                "is not sufficiently verifiable"
-            )
+        if len(normalized) < 15 or normalized in VAGUE_CRITERIA:
+            errors.append(f"Acceptance criterion {index} is not sufficiently verifiable")
 
     for index, scenario in enumerate(
         task.test_scenarios,
         start=1,
     ):
-        if (
-            not isinstance(scenario, str)
-            or len(scenario.strip()) < 10
-        ):
-            errors.append(
-                f"Test scenario {index} is too short"
-            )
+        if not isinstance(scenario, str) or len(scenario.strip()) < 10:
+            errors.append(f"Test scenario {index} is too short")
 
     if len(task.relevant_files) > 8:
-        warnings.append(
-            "Task references many files; verify that every "
-            "file is necessary"
-        )
+        warnings.append("Task references many files; verify that every file is necessary")
 
     return errors, warnings
 
@@ -202,9 +165,7 @@ def validate_task(
     errors: list[str] = []
     warnings: list[str] = []
 
-    repository, repository_errors = _validate_repository_path(
-        repository_path
-    )
+    repository, repository_errors = _validate_repository_path(repository_path)
     errors.extend(repository_errors)
 
     try:
@@ -213,16 +174,10 @@ def validate_task(
 
     except (ValidationError, TypeError, ValueError) as exc:
         return {
-            "task_id": (
-                task.get("task_id")
-                if isinstance(task, dict)
-                else None
-            ),
+            "task_id": (task.get("task_id") if isinstance(task, dict) else None),
             "passed": False,
             "status": "failed",
-            "errors": errors + [
-                f"Schema validation failed: {exc}"
-            ],
+            "errors": errors + [f"Schema validation failed: {exc}"],
             "warnings": warnings,
             "validated_task": None,
         }
@@ -235,9 +190,7 @@ def validate_task(
             )
         )
 
-    content_errors, content_warnings = _validate_task_content(
-        validated_task
-    )
+    content_errors, content_warnings = _validate_task_content(validated_task)
 
     errors.extend(content_errors)
     warnings.extend(content_warnings)
@@ -250,11 +203,7 @@ def validate_task(
         "status": "passed" if passed else "failed",
         "errors": errors,
         "warnings": warnings,
-        "validated_task": (
-            validated_task.model_dump()
-            if passed
-            else None
-        ),
+        "validated_task": (validated_task.model_dump() if passed else None),
     }
 
 
@@ -271,9 +220,7 @@ def validate_tasks(
     """
 
     if not isinstance(tasks, list):
-        raise TypeError(
-            "tasks must be provided as a list"
-        )
+        raise TypeError("tasks must be provided as a list")
 
     if (
         isinstance(similarity_threshold, bool)
@@ -281,15 +228,9 @@ def validate_tasks(
         or not math.isfinite(similarity_threshold)
         or not 0 <= similarity_threshold <= 1
     ):
-        raise ValueError(
-            "similarity_threshold must be a finite number "
-            "between 0 and 1"
-        )
+        raise ValueError("similarity_threshold must be a finite number between 0 and 1")
 
-    reports = [
-        validate_task(task, repository_path)
-        for task in tasks
-    ]
+    reports = [validate_task(task, repository_path) for task in tasks]
 
     # Stage 1: Reject repeated task IDs.
     seen_task_ids: set[str] = set()
@@ -305,9 +246,7 @@ def validate_tasks(
             report["status"] = "failed"
             report["validated_task"] = None
 
-            report["errors"].append(
-                f"Duplicate task_id detected: {task_id}"
-            )
+            report["errors"].append(f"Duplicate task_id detected: {task_id}")
         else:
             seen_task_ids.add(task_id)
 
@@ -319,9 +258,7 @@ def validate_tasks(
         if not report["passed"]:
             continue
 
-        current_task = CodingTask.model_validate(
-            report["validated_task"]
-        )
+        current_task = CodingTask.model_validate(report["validated_task"])
 
         matched_duplicate = None
 
@@ -347,17 +284,13 @@ def validate_tasks(
             report["validated_task"] = None
 
             report["errors"].append(
-                "Task is a duplicate or near-duplicate "
-                "of an earlier accepted task"
+                "Task is a duplicate or near-duplicate of an earlier accepted task"
             )
         else:
             accepted_tasks.append(current_task)
 
     # Stage 3: Calculate validation statistics.
-    passed_count = sum(
-        report["passed"]
-        for report in reports
-    )
+    passed_count = sum(report["passed"] for report in reports)
 
     failed_count = len(reports) - passed_count
 

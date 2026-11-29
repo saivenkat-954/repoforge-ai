@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from repoforge.intelligence.ast_analyzer import MAX_FILE_SIZE
 from repoforge.intelligence.language_analyzer import (
     analyze_multilanguage_repository,
@@ -240,9 +238,13 @@ def test_handles_malformed_and_oversized_files_explicitly(tmp_path):
 
 def test_multilanguage_repository_ignores_build_and_vendor_dirs(tmp_path):
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "index.ts").write_text("export function ok(): number { return 1; }\n", encoding="utf-8")
+    (tmp_path / "src" / "index.ts").write_text(
+        "export function ok(): number { return 1; }\n", encoding="utf-8"
+    )
     (tmp_path / "node_modules" / "pkg").mkdir(parents=True)
-    (tmp_path / "node_modules" / "pkg" / "index.js").write_text("function ignored() {}\n", encoding="utf-8")
+    (tmp_path / "node_modules" / "pkg" / "index.js").write_text(
+        "function ignored() {}\n", encoding="utf-8"
+    )
 
     report = analyze_multilanguage_repository(str(tmp_path))
     assert report["total_files"] == 1

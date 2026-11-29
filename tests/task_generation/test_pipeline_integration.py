@@ -4,10 +4,7 @@ from repoforge.task_generation.task_generator import generate_tasks
 def test_generator_runs_independent_validation(tmp_path):
     source_file = tmp_path / "src" / "example.py"
     source_file.parent.mkdir()
-    source_file.write_text(
-        "def process(value):\n"
-        "    return value\n"
-    )
+    source_file.write_text("def process(value):\n    return value\n")
 
     context = {
         "repository": "test-repository",
@@ -30,10 +27,7 @@ def test_generator_runs_independent_validation(tmp_path):
     assert result["validation_status"] == "completed"
     assert result["validation"]["total_tasks"] == 3
 
-    assert (
-        result["verified_count"] + result["rejected_count"]
-        == result["generated_count"]
-    )
+    assert result["verified_count"] + result["rejected_count"] == result["generated_count"]
 
     assert result["verified_count"] >= 1
 

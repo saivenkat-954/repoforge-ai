@@ -1,7 +1,6 @@
-
 import ast
 from pathlib import Path
-
+from typing import Any
 
 MAX_FILE_SIZE = 1_000_000
 
@@ -17,11 +16,7 @@ class PythonASTAnalyzer:
 
         parameters = [
             argument.arg
-            for argument in (
-                arguments.posonlyargs
-                + arguments.args
-                + arguments.kwonlyargs
-            )
+            for argument in (arguments.posonlyargs + arguments.args + arguments.kwonlyargs)
         ]
 
         if arguments.vararg:
@@ -30,11 +25,7 @@ class PythonASTAnalyzer:
         if arguments.kwarg:
             parameters.append(f"**{arguments.kwarg.arg}")
 
-        return_annotation = (
-            ast.get_source_segment(source, node.returns)
-            if node.returns
-            else None
-        )
+        return_annotation = ast.get_source_segment(source, node.returns) if node.returns else None
 
         return {
             "name": node.name,
@@ -45,14 +36,13 @@ class PythonASTAnalyzer:
             "docstring": ast.get_docstring(node),
             "return_annotation": return_annotation,
             "decorators": [
-                ast.get_source_segment(source, decorator)
-                or ast.dump(decorator)
+                ast.get_source_segment(source, decorator) or ast.dump(decorator)
                 for decorator in node.decorator_list
             ],
         }
 
-    def analyze_file(self, file_path: Path) -> dict:
-        result = {
+    def analyze_file(self, file_path: Path) -> dict[str, Any]:
+        result: dict[str, Any] = {
             "file": file_path.name,
             "functions": [],
             "classes": [],
@@ -62,23 +52,18 @@ class PythonASTAnalyzer:
 
         try:
             if file_path.stat().st_size > MAX_FILE_SIZE:
-                result["errors"].append(
-                    "File exceeds analysis size limit"
-                )
+                result["errors"].append("File exceeds analysis size limit")
                 return result
 
             source = file_path.read_text(encoding="utf-8")
             tree = ast.parse(source, filename=str(file_path))
 
             for node in ast.walk(tree):
-
                 if isinstance(
                     node,
                     (ast.FunctionDef, ast.AsyncFunctionDef),
                 ):
-                    result["functions"].append(
-                        self._function_metadata(node, source)
-                    )
+                    result["functions"].append(self._function_metadata(node, source))
 
                 elif isinstance(node, ast.ClassDef):
                     method_nodes = [
@@ -90,24 +75,22 @@ class PythonASTAnalyzer:
                         )
                     ]
 
-                    result["classes"].append({
-                        "name": node.name,
-                        "line": node.lineno,
-                        "end_line": node.end_lineno,
-                        "methods": [
-                            method.name for method in method_nodes
-                        ],
-                        "method_details": [
-                            self._function_metadata(method, source)
-                            for method in method_nodes
-                        ],
-                        "bases": [
-                            ast.get_source_segment(source, base)
-                            or ast.dump(base)
-                            for base in node.bases
-                        ],
-                        "docstring": ast.get_docstring(node),
-                    })
+                    result["classes"].append(
+                        {
+                            "name": node.name,
+                            "line": node.lineno,
+                            "end_line": node.end_lineno,
+                            "methods": [method.name for method in method_nodes],
+                            "method_details": [
+                                self._function_metadata(method, source) for method in method_nodes
+                            ],
+                            "bases": [
+                                ast.get_source_segment(source, base) or ast.dump(base)
+                                for base in node.bases
+                            ],
+                            "docstring": ast.get_docstring(node),
+                        }
+                    )
 
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
@@ -120,13 +103,9 @@ class PythonASTAnalyzer:
         except (SyntaxError, UnicodeDecodeError, OSError) as error:
             result["errors"].append(str(error))
 
-        result["functions"].sort(
-            key=lambda item: (item["line"], item["name"])
-        )
+        result["functions"].sort(key=lambda item: (item["line"], item["name"]))
 
-        result["classes"].sort(
-            key=lambda item: (item["line"], item["name"])
-        )
+        result["classes"].sort(key=lambda item: (item["line"], item["name"]))
 
         result["imports"] = sorted(set(result["imports"]))
 
@@ -165,11 +144,7 @@ def analyze_python_repository(repo_path: str) -> dict:
 
     return {
         "total_python_files": len(results),
-        "total_functions": sum(
-            len(item["functions"]) for item in results
-        ),
-        "total_classes": sum(
-            len(item["classes"]) for item in results
-        ),
+        "total_functions": sum(len(item["functions"]) for item in results),
+        "total_classes": sum(len(item["classes"]) for item in results),
         "files": results,
     }

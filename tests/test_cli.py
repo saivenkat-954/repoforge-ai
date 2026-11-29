@@ -1,4 +1,3 @@
-
 import json
 
 from repoforge import cli
@@ -27,9 +26,7 @@ def test_cli_generates_reports(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cli, "run_pipeline", fake_pipeline)
 
-    exit_code = cli.main.__wrapped__() if hasattr(
-        cli.main, "__wrapped__"
-    ) else None
+    exit_code = cli.main.__wrapped__() if hasattr(cli.main, "__wrapped__") else None
 
     # Test the command handler directly.
     import argparse
@@ -52,16 +49,12 @@ def test_cli_generates_reports(tmp_path, monkeypatch):
     assert (output / "tasks.json").exists()
     assert (output / "report.md").exists()
 
-    data = json.loads(
-        (output / "tasks.json").read_text(encoding="utf-8")
-    )
+    data = json.loads((output / "tasks.json").read_text(encoding="utf-8"))
 
     assert data["project"] == "RepoForge AI"
 
 
-def test_cli_returns_error_for_invalid_repository(
-    tmp_path, monkeypatch
-):
+def test_cli_returns_error_for_invalid_repository(tmp_path, monkeypatch):
     import argparse
 
     args = argparse.Namespace(
@@ -73,9 +66,7 @@ def test_cli_returns_error_for_invalid_repository(
     monkeypatch.setattr(
         cli,
         "run_pipeline",
-        lambda **kwargs: (_ for _ in ()).throw(
-            ValueError("Invalid repository directory")
-        ),
+        lambda **kwargs: (_ for _ in ()).throw(ValueError("Invalid repository directory")),
     )
 
     assert cli.generate_command(args) == 1
@@ -108,9 +99,7 @@ def test_cli_outputs_quality_metrics_and_warnings(tmp_path, monkeypatch, capsys)
                 "average_quality_score": 88.5,
                 "diversity": {"score": 65.0},
                 "category_distribution": {"security": 1},
-                "rejected_tasks": [
-                    {"task_id": "RF-999", "errors": ["Near-duplicate task"]}
-                ],
+                "rejected_tasks": [{"task_id": "RF-999", "errors": ["Near-duplicate task"]}],
             },
         }
 

@@ -1,11 +1,10 @@
-
 import pytest
 
 from repoforge.task_generation.diversity import (
-    categorize_task,
-    calculate_similarity,
-    find_similar_tasks,
     calculate_diversity_score,
+    calculate_similarity,
+    categorize_task,
+    find_similar_tasks,
 )
 
 
@@ -40,11 +39,13 @@ def test_detects_similar_tasks():
         "description": "Implement login authentication.",
     }
 
-    existing = [{
-        "task_id": "old",
-        "title": "Add user authentication",
-        "description": "Implement login authentication.",
-    }]
+    existing = [
+        {
+            "task_id": "old",
+            "title": "Add user authentication",
+            "description": "Implement login authentication.",
+        }
+    ]
 
     matches = find_similar_tasks(new_task, existing)
 
