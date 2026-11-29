@@ -77,18 +77,6 @@ def export_markdown(
         or "None"
     )
 
-    all_gen_avg = generation.get(
-        "all_generated_average_quality_score",
-        generation.get("average_quality_score", 0),
-    )
-    grade_dist = (
-        ", ".join(f"{k}: {v}" for k, v in generation.get("grade_distribution", {}).items()) or "None"
-    )
-    cat_dist = (
-        ", ".join(f"{k}: {v}" for k, v in generation.get("category_distribution", {}).items())
-        or "None"
-    )
-
     lines = [
         "# RepoForge AI — Coding Task Report",
         "",
