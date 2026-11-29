@@ -1,6 +1,4 @@
-
 from pathlib import Path
-
 
 IGNORED_DIRS = {
     ".git",
@@ -35,10 +33,7 @@ def analyze_architecture(repo_path: str) -> dict:
             1
             for path in directory.rglob("*")
             if path.is_file()
-            and not any(
-                part in IGNORED_DIRS
-                for part in path.relative_to(directory).parts
-            )
+            and not any(part in IGNORED_DIRS for part in path.relative_to(directory).parts)
         )
 
         directory_counts[directory.name] = file_count

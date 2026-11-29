@@ -1,6 +1,5 @@
-
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
 IGNORED_DIRS = {
     ".git",
@@ -11,6 +10,8 @@ IGNORED_DIRS = {
     "dist",
     "build",
     ".next",
+    "target",
+    "vendor",
 }
 
 LANGUAGES = {
@@ -22,6 +23,9 @@ LANGUAGES = {
     ".go": "Go",
     ".java": "Java",
     ".cpp": "C++",
+    ".cc": "C++",
+    ".cxx": "C++",
+    ".hpp": "C++",
     ".c": "C",
 }
 
@@ -32,11 +36,11 @@ def scan_repository(repo_path: str) -> dict:
     if not root.exists() or not root.is_dir():
         raise ValueError("Invalid repository directory")
 
-    files = []
-    language_counts = Counter()
-    test_files = []
-    config_files = []
-    source_directories = set()
+    files: list[str] = []
+    language_counts: Counter[str] = Counter()
+    test_files: list[str] = []
+    config_files: list[str] = []
+    source_directories: set[str] = set()
 
     for path in root.rglob("*"):
         relative = path.relative_to(root)
@@ -63,6 +67,11 @@ def scan_repository(repo_path: str) -> dict:
             "requirements.txt",
             "go.mod",
             "Cargo.toml",
+            "pom.xml",
+            "build.gradle",
+            "build.gradle.kts",
+            "tsconfig.json",
+            "CMakeLists.txt",
         }:
             config_files.append(relative.as_posix())
 
