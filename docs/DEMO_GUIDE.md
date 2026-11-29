@@ -18,14 +18,15 @@ Point out:
 
 ### Step 3: Non-Python & Polyglot Warning Transparency (2 min)
 ```powershell
-python -m repoforge.cli generate --repo benchmarks/fixtures/polyglot_mixed --count 3 --output ./output
+python -m repoforge.cli generate --repo benchmarks/fixtures/polyglot_mixed --count 3 --output ./output/polyglot
 ```
 Point out:
 - Exit code `2` (`completed_with_warnings`) because `broken.js` has unbalanced braces, while `worker.py` and `dispatcher.ts` still produce verified tasks.
 
 ### Step 4: Independent Verification, Agent Evaluation & Quality Gates (2 min)
 ```powershell
-python -m repoforge.cli verify --repo benchmarks/fixtures/python_service --no-execute
+python -m repoforge.cli generate --repo . --count 3 --output ./output
+python -m repoforge.cli verify --repo . --task-file ./output/tasks.json --no-execute
 python -m repoforge.cli evaluate --repo . --task-file ./output/tasks.json --no-execute --output ./output/evaluation
 python -m pytest -v
 python -m ruff check .

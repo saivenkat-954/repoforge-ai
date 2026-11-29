@@ -324,6 +324,8 @@ def evaluate_command(args):
         print(f"Task correctness:  {report.task_correctness_status.value}")
         print(f"Changed files:     {changed}")
         print(f"Human review req:  {report.human_review_required}")
+        if report.cleanup_warning:
+            print(f"Cleanup warning:   {report.cleanup_warning}")
 
         print("\n========== OUTPUT FILES ==========")
         for file_type, file_path in files.items():

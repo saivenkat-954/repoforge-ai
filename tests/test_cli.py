@@ -345,3 +345,52 @@ def test_cli_evaluate_errors_on_invalid_inputs(tmp_path):
         )
         == 1
     )
+
+
+def test_cli_evaluate_displays_cleanup_warning_only_when_present(tmp_path, monkeypatch, capsys):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    task_file = tmp_path / "task.json"
+    task_file.write_text(json.dumps(_sample_task()), encoding="utf-8")
+
+    current_warning: str | None = "Could not clean workspace: [WinError 5] Access is denied"
+
+    async def fake_evaluate_task(**kwargs):
+        return _fake_eval_report().model_copy(update={"cleanup_warning": current_warning})
+
+    monkeypatch.setattr(cli, "evaluate_task", fake_evaluate_task)
+
+    out_with_warning = tmp_path / "out_warn"
+    exit_code = cli.evaluate_command(
+        argparse.Namespace(
+            repo=str(repo),
+            task_file=str(task_file),
+            task_id=None,
+            output=str(out_with_warning),
+            timeout=900,
+            verify_timeout=60,
+            no_execute=True,
+        )
+    )
+    stdout_warn = capsys.readouterr().out
+    assert exit_code == 0
+    assert "Cleanup warning:   Could not clean workspace: [WinError 5] Access is denied" in (
+        stdout_warn
+    )
+
+    current_warning = None
+    out_without_warning = tmp_path / "out_clean"
+    exit_code_clean = cli.evaluate_command(
+        argparse.Namespace(
+            repo=str(repo),
+            task_file=str(task_file),
+            task_id=None,
+            output=str(out_without_warning),
+            timeout=900,
+            verify_timeout=60,
+            no_execute=True,
+        )
+    )
+    stdout_clean = capsys.readouterr().out
+    assert exit_code_clean == 0
+    assert "Cleanup warning:" not in stdout_clean
