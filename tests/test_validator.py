@@ -178,3 +178,87 @@ def test_empty_task_list(tmp_path):
     assert result["failed"] == 0
     assert result["success_rate"] == 0.0
     assert result["all_passed"] is True
+
+
+def test_distinct_refactoring_targets_with_shared_template_are_not_duplicates(tmp_path):
+    (tmp_path / "src" / "repoforge" / "task_generation").mkdir(parents=True)
+    (tmp_path / "src" / "repoforge" / "task_generation" / "evidence_detector.py").write_text(
+        "def _get_source_evidence(source):\n    return {}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "src" / "repoforge" / "scorer.py").write_text(
+        "def _score_relevance(task, repository_context):\n    return 100, []\n",
+        encoding="utf-8",
+    )
+
+    shared_criteria = [
+        {"description": "The refactored code preserves documented behavior and public interface."},
+        {"description": "Existing tests pass, with focused tests covering newly separated logic."},
+    ]
+    shared_scenarios = [
+        "Run existing tests that exercise the target before and after the refactor.",
+        "Test each extracted or reorganized path with representative inputs.",
+    ]
+
+    task_a = {
+        "task_id": "RF-75dc0586",
+        "title": "Refactor _get_source_evidence in evidence_detector.py",
+        "description": (
+            "Refactor `_get_source_evidence`, which the analyzer identified as structurally "
+            "complex or unusually large. Separate cohesive responsibilities where useful, "
+            "keep the public contract stable, and avoid behavior changes.\n\n"
+            "Target function: `_get_source_evidence`."
+        ),
+        "difficulty": "easy",
+        "relevant_files": ["src/repoforge/task_generation/evidence_detector.py"],
+        "requirements": [
+            "Map the responsibilities and observable behavior of `_get_source_evidence`.",
+            "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+            "Keep public signatures, return values, exceptions, and side effects compatible.",
+        ],
+        "acceptance_criteria": shared_criteria,
+        "test_scenarios": shared_scenarios,
+    }
+    task_b = {
+        "task_id": "RF-572ffef3",
+        "title": "Refactor _score_relevance in scorer.py",
+        "description": (
+            "Refactor `_score_relevance`, which the analyzer identified as structurally "
+            "complex or unusually large. Separate cohesive responsibilities where useful, "
+            "keep the public contract stable, and avoid behavior changes.\n\n"
+            "Target function: `_score_relevance`."
+        ),
+        "difficulty": "easy",
+        "relevant_files": ["src/repoforge/scorer.py"],
+        "requirements": [
+            "Map the responsibilities and observable behavior of `_score_relevance`.",
+            "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+            "Keep public signatures, return values, exceptions, and side effects compatible.",
+        ],
+        "acceptance_criteria": shared_criteria,
+        "test_scenarios": shared_scenarios,
+    }
+
+    result = validate_tasks([task_a, task_b], tmp_path)
+    assert result["passed"] == 2
+    assert result["failed"] == 0
+    assert result["duplicate_pairs"] == []
+
+
+def test_identical_tasks_targeting_same_function_are_rejected(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "example.py").write_text(
+        "def process_items(items):\n    return items\n", encoding="utf-8"
+    )
+    first = make_valid_task(task_id="RF-SAME-1")
+    first["title"] = "Refactor process_items in example.py"
+    first["description"] = (
+        "Refactor `process_items` in `src/example.py` to simplify control flow.\n"
+        "Target function: `process_items`."
+    )
+    second = {**first, "task_id": "RF-SAME-2"}
+
+    result = validate_tasks([first, second], tmp_path)
+    assert result["passed"] == 1
+    assert result["failed"] == 1
+    assert len(result["duplicate_pairs"]) == 1

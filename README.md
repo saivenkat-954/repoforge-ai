@@ -135,8 +135,21 @@ This exports `benchmark_results.json`, `benchmark_summary.csv`, `benchmark_repor
 For full details, see:
 - [docs/BENCHMARKING.md](docs/BENCHMARKING.md)
 - [docs/EVALUATION_METHODOLOGY.md](docs/EVALUATION_METHODOLOGY.md)
+- [docs/BEHAVIORAL_VERIFICATION.md](docs/BEHAVIORAL_VERIFICATION.md)
+- [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md)
 - [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
 - [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md)
+
+## Independent Verification (`verify`)
+
+Run independent static validation, test discovery, and (when Docker is available) isolated container execution:
+
+```powershell
+python -m repoforge.cli verify --repo . --no-execute
+python -m repoforge.cli verify --repo benchmarks/fixtures/python_service --task-file output/tasks.json
+```
+
+See [docs/BEHAVIORAL_VERIFICATION.md](docs/BEHAVIORAL_VERIFICATION.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) for Docker prerequisites, security controls, and status semantics.
 
 ## Limitations
 

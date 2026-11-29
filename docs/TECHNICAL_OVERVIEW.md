@@ -15,3 +15,4 @@
   - `diversity.py` & `difficulty.py`: Canonical full-task similarity and explainable difficulty heuristics.
 - **Validation & Scoring (`repoforge.validator`, `repoforge.scorer`):** Independent verification of schemas, relative paths, specificity, and duplicates, paired with verified-only quality metrics.
 - **Benchmarking (`repoforge.benchmarking`):** Reproducible suite runner, 7-dimension evaluation rubric, file-only baseline comparison, and JSON/CSV/Markdown reporting.
+- **Verification (`repoforge.verification`):** Independent static schema/evidence/symlink/symbol validation, manifest-based test discovery, strict command allowlist (`command_policy.py`), and hardened Docker sandbox execution (`DockerSandboxProvider`) with explicit `blocked`/`skipped`/`requires_human_review` reporting.

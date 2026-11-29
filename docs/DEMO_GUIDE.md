@@ -23,8 +23,9 @@ python -m repoforge.cli generate --repo benchmarks/fixtures/polyglot_mixed --cou
 Point out:
 - Exit code `2` (`completed_with_warnings`) because `broken.js` has unbalanced braces, while `worker.py` and `dispatcher.ts` still produce verified tasks.
 
-### Step 4: Inspect Quality & CI Gates (1 min)
+### Step 4: Independent Verification & Quality Gates (1 min)
 ```powershell
+python -m repoforge.cli verify --repo benchmarks/fixtures/python_service --no-execute
 python -m pytest -v
 python -m ruff check .
 python -m mypy src/repoforge

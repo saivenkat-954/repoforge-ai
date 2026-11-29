@@ -98,17 +98,11 @@ def test_skips_duplicate_tasks(repository_context):
 def test_generator_skips_near_duplicate_before_validation(tmp_path):
     src_dir = tmp_path / "src"
     src_dir.mkdir()
-    (src_dir / "alpha.py").write_text(
-        "def alpha_worker(a, b, c, d, e, f, g):\n    return a + b\n",
-        encoding="utf-8",
-    )
-    (src_dir / "beta.py").write_text(
-        "def beta_worker(a, b, c, d, e, f, g):\n    return a * b\n",
-        encoding="utf-8",
-    )
+    source_text = "def alpha_worker(a, b, c, d, e, f, g):\n    return a + b\n"
+    (src_dir / "alpha.py").write_text(source_text, encoding="utf-8")
 
     context = {
-        "repository": "multi-refactor",
+        "repository": "dup-refactor",
         "repository_path": str(tmp_path),
         "candidate_files": [
             {
@@ -126,33 +120,24 @@ def test_generator_skips_near_duplicate_before_validation(tmp_path):
                     }
                 ],
                 "class_details": [],
-                "source_excerpt": "def alpha_worker(a, b, c, d, e, f, g):\n    return a + b\n",
-            },
-            {
-                "path": "src/beta.py",
-                "repository_path": str(tmp_path),
-                "functions": ["beta_worker"],
-                "classes": [],
-                "function_details": [
-                    {
-                        "name": "beta_worker",
-                        "line": 1,
-                        "end_line": 2,
-                        "parameters": ["a", "b", "c", "d", "e", "f", "g"],
-                        "decorators": [],
-                    }
-                ],
-                "class_details": [],
-                "source_excerpt": "def beta_worker(a, b, c, d, e, f, g):\n    return a * b\n",
+                "source_excerpt": source_text,
             },
         ],
         "test_files": [],
         "test_file_details": [],
     }
 
-    result = generate_tasks(context, count=2)
-    assert result["skipped_duplicates"] >= 1
-    assert result["rejected_count"] == 0
+    first_run = generate_tasks(context, count=1)
+    assert first_run["generated_count"] == 1
+
+    # Passing the same target/file task as existing_tasks must be skipped before validation.
+    second_run = generate_tasks(
+        context,
+        count=1,
+        existing_tasks=first_run["tasks"],
+    )
+    assert second_run["skipped_duplicates"] >= 1
+    assert second_run["rejected_count"] == 0
 
 
 def test_generated_tasks_with_distinct_symbols_pass_validation(tmp_path):

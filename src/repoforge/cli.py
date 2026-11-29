@@ -6,6 +6,9 @@ from repoforge.benchmarking.benchmark_runner import run_benchmark_suite
 from repoforge.benchmarking.report_generator import export_benchmark_reports
 from repoforge.exporter import export_report
 from repoforge.pipeline import run_pipeline
+from repoforge.verification.models import VerificationStatus
+from repoforge.verification.reporting import export_verification_reports
+from repoforge.verification.verification_runner import verify_repository
 
 
 def generate_command(args):
@@ -164,6 +167,73 @@ def benchmark_command(args):
         return 1
 
 
+def verify_command(args):
+    repository = Path(args.repo).expanduser().resolve()
+    task_file = Path(args.task_file).expanduser().resolve() if args.task_file else None
+    output_path = Path(args.output).expanduser().resolve()
+
+    try:
+        if not repository.exists() or not repository.is_dir():
+            raise ValueError(f"Invalid repository directory: {repository}")
+        if args.timeout < 1:
+            raise ValueError("Timeout must be a positive integer.")
+
+        print("\n===================================")
+        print("    REPOFORGE AI VERIFICATION")
+        print("===================================\n")
+
+        report = verify_repository(
+            repository_path=repository,
+            task_file=task_file,
+            execute=not args.no_execute,
+            timeout_seconds=args.timeout,
+        )
+
+        files = export_verification_reports(report, output_path=output_path)
+
+        print(f"Verification ID:   {report.verification_id}")
+        print(f"Repository:        {report.repository_identifier}")
+        print(f"Overall status:    {report.verification_status.value}")
+        print(f"Static validation: schema={report.schema_valid}, evidence={report.evidence_valid}")
+        print(f"Test discovery:    {report.test_discovery_status.value}")
+        print(f"Sandbox status:    {report.sandbox_status.value}")
+        print(f"Execution status:  {report.execution_status.value}")
+        print(f"Behavioral status: {report.behavioral_verification_status.value}")
+        print(f"Human review req:  {report.requires_human_review}")
+
+        if report.failure_details:
+            print("\n========== FAILURES / BLOCKS ==========")
+            for detail in report.failure_details:
+                print(f"- {detail}")
+
+        print("\n========== OUTPUT FILES ==========")
+        for file_type, file_path in files.items():
+            print(f"{file_type.upper()}: {file_path}")
+
+        if report.verification_status in {
+            VerificationStatus.FAILED,
+            VerificationStatus.ERROR,
+        }:
+            return 1
+        if report.verification_status in {
+            VerificationStatus.BLOCKED,
+            VerificationStatus.SKIPPED,
+        }:
+            return 2
+        return 0
+
+    except (ValueError, OSError) as error:
+        print(f"\nRepoForge verify error: {error}", file=sys.stderr)
+        return 1
+
+    except Exception as error:
+        print(
+            f"\nUnexpected error: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="repoforge",
@@ -246,6 +316,37 @@ def main():
         help="Skip the file-only baseline comparison.",
     )
     benchmark_parser.set_defaults(func=benchmark_command)
+
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Run independent static and sandboxed behavioral verification.",
+    )
+    verify_parser.add_argument(
+        "--repo",
+        required=True,
+        help="Path to the target repository.",
+    )
+    verify_parser.add_argument(
+        "--task-file",
+        help="Optional path to generated task JSON or tasks.json report.",
+    )
+    verify_parser.add_argument(
+        "--output",
+        default="./output",
+        help="Output file (.json) or directory for verification reports.",
+    )
+    verify_parser.add_argument(
+        "--timeout",
+        type=int,
+        default=60,
+        help="Sandbox execution timeout in seconds.",
+    )
+    verify_parser.add_argument(
+        "--no-execute",
+        action="store_true",
+        help="Run static schema, evidence, and test discovery without sandbox execution.",
+    )
+    verify_parser.set_defaults(func=verify_command)
 
     args = parser.parse_args()
     return args.func(args)
