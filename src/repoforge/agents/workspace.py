@@ -112,8 +112,6 @@ def _safe_patch_path(raw: str, root: Path) -> Path | None:
     if path.parts[0].casefold() == ".git":
         raise InvalidPatchError(f"Git metadata cannot be modified by a patch: {raw!r}")
     candidate = root.joinpath(*path.parts)
-    if not candidate.resolve(strict=False).is_relative_to(root):
-        raise InvalidPatchError(f"Patch path escapes workspace: {raw!r}")
     cursor = root
     for part in path.parts:
         cursor = cursor / part
@@ -126,6 +124,8 @@ def _safe_patch_path(raw: str, root: Path) -> Path | None:
             raise InvalidPatchError(f"Patch path uses a symlink: {raw!r}")
         if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
             raise InvalidPatchError(f"Patch path uses an unsupported file type: {raw!r}")
+    if not candidate.resolve(strict=False).is_relative_to(root):
+        raise InvalidPatchError(f"Patch path escapes workspace: {raw!r}")
     return candidate
 
 
