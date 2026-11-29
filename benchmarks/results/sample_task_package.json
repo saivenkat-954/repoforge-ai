@@ -1,0 +1,406 @@
+{
+  "benchmark_run_id": "bench-76172521",
+  "verified_samples": [
+    {
+      "fixture_id": "c_cpp_engine",
+      "languages": [
+        "C",
+        "C++"
+      ],
+      "task": {
+        "task_id": "RF-67789f66",
+        "title": "Refactor write_packet in buffer.c",
+        "description": "Refactor `write_packet`, which the analyzer identified as structurally complex or unusually large. Separate cohesive responsibilities where useful, keep the public contract stable, and avoid behavior changes.\n\nRepository evidence:\nCategory: refactoring\nEvidence type: function_complexity_indicator\nSource file: src/buffer.c\nReason: Heuristic structural analysis in C indicates a large or wide-parameter function.\nConfidence: 0.65\nTarget kind: function\nTarget function: `write_packet`. Its implementation spans lines 7-11. Discovered parameters: a, b, c, d, e, f, g.\nEvidence details:\n- Function has 7 parameters\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "src/buffer.c",
+          "tests/test_buffer.c"
+        ],
+        "requirements": [
+          "Map the responsibilities and observable behavior of `write_packet` before changing its structure.",
+          "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+          "Keep public signatures, return values, exceptions, and side effects compatible.",
+          "Keep C module exports, types, and interfaces consistent with the repository."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "The refactored `write_packet` in `buffer.c` preserves its documented behavior and public interface."
+          },
+          {
+            "description": "Existing tests for `buffer.c` pass, with focused tests covering any newly separated logic in `write_packet`."
+          }
+        ],
+        "test_scenarios": [
+          "Run existing tests that exercise `write_packet` in `buffer.c` before and after the refactor.",
+          "Test each extracted or reorganized path of `write_packet` with representative inputs."
+        ],
+        "category": "refactoring",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 3,
+          "reasons": [
+            "Multiple relevant files: +2",
+            "Multiple requirements: +1"
+          ],
+          "matched_complexity_keywords": []
+        },
+        "evidence": {
+          "evidence_type": "function_complexity_indicator",
+          "source_path": "src/buffer.c",
+          "target_symbol": "write_packet",
+          "confidence": 0.65,
+          "rationale": "Heuristic structural analysis in C indicates a large or wide-parameter function.",
+          "evidence_items": [
+            "Function has 7 parameters"
+          ]
+        },
+        "quality_score": 96.4,
+        "quality_grade": "excellent",
+        "quality_recommendations": [
+          "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        ],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    },
+    {
+      "fixture_id": "go_api",
+      "languages": [
+        "Go"
+      ],
+      "task": {
+        "task_id": "RF-8746aa0c",
+        "title": "Specify request handling for Register",
+        "description": "Make the request and response contract explicit for API target `Register`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: handler.go\nReason: Heuristic pattern matched an HTTP route/handler registration in Go.\nConfidence: 0.70\nTarget kind: function\nTarget function: `Register`. Its implementation spans lines 12-18. Discovered parameters: gin.Engine.\nEvidence details:\n- r.GET(\"/items\", func(c *gin.Context) {\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "handler.go",
+          "handler_test.go"
+        ],
+        "requirements": [
+          "Inspect the route registration and current request/response behavior for `Register` in `handler.go`.",
+          "Define required, optional, malformed, and boundary request fields for `Register`.",
+          "Add route-level tests for `Register` covering successful and unsuccessful requests.",
+          "Keep Go module exports, types, and interfaces consistent with the repository."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "Valid requests to `Register` return the expected status code and response structure."
+          },
+          {
+            "description": "Missing or malformed request data to `Register` raises or returns a consistent client error."
+          }
+        ],
+        "test_scenarios": [
+          "Send a valid request to `Register` in `handler.go` and assert its status code and response body.",
+          "Send requests with missing and malformed fields to `Register` and assert the error response."
+        ],
+        "category": "api",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 3,
+          "reasons": [
+            "Multiple relevant files: +2",
+            "Multiple requirements: +1"
+          ],
+          "matched_complexity_keywords": []
+        },
+        "evidence": {
+          "evidence_type": "route_handler_heuristic",
+          "source_path": "handler.go",
+          "target_symbol": "Register",
+          "confidence": 0.7,
+          "rationale": "Heuristic pattern matched an HTTP route/handler registration in Go.",
+          "evidence_items": [
+            "r.GET(\"/items\", func(c *gin.Context) {"
+          ]
+        },
+        "quality_score": 100.0,
+        "quality_grade": "excellent",
+        "quality_recommendations": [],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    },
+    {
+      "fixture_id": "java_backend",
+      "languages": [
+        "Java"
+      ],
+      "task": {
+        "task_id": "RF-07218e81",
+        "title": "Strengthen API contract in UserController.java",
+        "description": "Make the request and response contract explicit for API target `UserController.java`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: src/main/java/com/example/UserController.java\nReason: Heuristic pattern matched an HTTP route/handler registration in Java.\nConfidence: 0.70\nTarget kind: file\n\nEvidence details:\n- @GetMapping(\"/users\")\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "src/main/java/com/example/UserController.java",
+          "src/test/java/com/example/UserControllerTest.java"
+        ],
+        "requirements": [
+          "Inspect the route registration and current request/response behavior for `UserController.java` in `UserController.java`.",
+          "Define required, optional, malformed, and boundary request fields for `UserController.java`.",
+          "Add route-level tests for `UserController.java` covering successful and unsuccessful requests.",
+          "Keep Java module exports, types, and interfaces consistent with the repository."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "Valid requests to `UserController.java` return the expected status code and response structure."
+          },
+          {
+            "description": "Missing or malformed request data to `UserController.java` raises or returns a consistent client error."
+          }
+        ],
+        "test_scenarios": [
+          "Send a valid request to `UserController.java` in `UserController.java` and assert its status code and response body.",
+          "Send requests with missing and malformed fields to `UserController.java` and assert the error response."
+        ],
+        "category": "api",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 3,
+          "reasons": [
+            "Multiple relevant files: +2",
+            "Multiple requirements: +1"
+          ],
+          "matched_complexity_keywords": []
+        },
+        "evidence": {
+          "evidence_type": "route_handler_heuristic",
+          "source_path": "src/main/java/com/example/UserController.java",
+          "target_symbol": null,
+          "confidence": 0.7,
+          "rationale": "Heuristic pattern matched an HTTP route/handler registration in Java.",
+          "evidence_items": [
+            "@GetMapping(\"/users\")"
+          ]
+        },
+        "quality_score": 100.0,
+        "quality_grade": "excellent",
+        "quality_recommendations": [],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    },
+    {
+      "fixture_id": "js_ts_web",
+      "languages": [
+        "TypeScript",
+        "JavaScript"
+      ],
+      "task": {
+        "task_id": "RF-9c4dc91f",
+        "title": "Specify request handling for registerRoutes",
+        "description": "Make the request and response contract explicit for API target `registerRoutes`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: src/server.ts\nReason: Heuristic pattern matched an HTTP route/handler registration in TypeScript.\nConfidence: 0.70\nTarget kind: function\nTarget function: `registerRoutes`. Its implementation spans lines 14-19. Discovered parameters: app.\nEvidence details:\n- app.get(\"/health\", (_req: any, res: any) => {\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "src/server.ts",
+          "src/server.test.ts"
+        ],
+        "requirements": [
+          "Inspect the route registration and current request/response behavior for `registerRoutes` in `server.ts`.",
+          "Define required, optional, malformed, and boundary request fields for `registerRoutes`.",
+          "Add route-level tests for `registerRoutes` covering successful and unsuccessful requests.",
+          "Keep TypeScript module exports, types, and interfaces consistent with the repository."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "Valid requests to `registerRoutes` return the expected status code and response structure."
+          },
+          {
+            "description": "Missing or malformed request data to `registerRoutes` raises or returns a consistent client error."
+          }
+        ],
+        "test_scenarios": [
+          "Send a valid request to `registerRoutes` in `server.ts` and assert its status code and response body.",
+          "Send requests with missing and malformed fields to `registerRoutes` and assert the error response."
+        ],
+        "category": "api",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 3,
+          "reasons": [
+            "Multiple relevant files: +2",
+            "Multiple requirements: +1"
+          ],
+          "matched_complexity_keywords": []
+        },
+        "evidence": {
+          "evidence_type": "route_handler_heuristic",
+          "source_path": "src/server.ts",
+          "target_symbol": "registerRoutes",
+          "confidence": 0.7,
+          "rationale": "Heuristic pattern matched an HTTP route/handler registration in TypeScript.",
+          "evidence_items": [
+            "app.get(\"/health\", (_req: any, res: any) => {"
+          ]
+        },
+        "quality_score": 100.0,
+        "quality_grade": "excellent",
+        "quality_recommendations": [],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    },
+    {
+      "fixture_id": "polyglot_mixed",
+      "languages": [
+        "JavaScript",
+        "TypeScript",
+        "Python"
+      ],
+      "task": {
+        "task_id": "RF-68bee83f",
+        "title": "Define input validation for load_report",
+        "description": "Review the input boundary associated with `load_report`. Document accepted input shapes and define predictable handling for missing, malformed, and unexpected values. Do not assume the presence of an input boundary proves a vulnerability.\n\nRepository evidence:\nCategory: security\nEvidence type: untrusted_file_path\nSource file: worker.py\nReason: A value derived from an input boundary appears to reach a filesystem operation. Review path normalization, containment checks, and traversal protections.\nConfidence: 0.80\nTarget kind: function\nTarget function: `load_report`. Its implementation spans lines 1-3. Discovered parameters: request.\nEvidence details:\n- return open(request.filename).read()\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "worker.py"
+        ],
+        "requirements": [
+          "Trace the input or sensitive operation to determine whether the data is trusted.",
+          "Define validation and safe failure behavior consistent with the application's existing contract.",
+          "Add tests for malformed or hostile input and for valid input."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "Untrusted or malformed input to `load_report` in `worker.py` is rejected or handled safely at the relevant boundary."
+          },
+          {
+            "description": "Tests for `load_report` demonstrate safe failure behavior while preserving supported valid-input behavior."
+          }
+        ],
+        "test_scenarios": [
+          "Exercise `load_report` in `worker.py` with malformed or hostile input and verify safe handling.",
+          "Exercise `load_report` in `worker.py` with valid input and verify normal behavior is preserved."
+        ],
+        "category": "security",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 2,
+          "reasons": [
+            "Multiple requirements: +1",
+            "Complex engineering concepts (security): +1"
+          ],
+          "matched_complexity_keywords": [
+            "security"
+          ]
+        },
+        "evidence": {
+          "evidence_type": "untrusted_file_path",
+          "source_path": "worker.py",
+          "target_symbol": "load_report",
+          "confidence": 0.8,
+          "rationale": "A value derived from an input boundary appears to reach a filesystem operation. Review path normalization, containment checks, and traversal protections.",
+          "evidence_items": [
+            "return open(request.filename).read()"
+          ]
+        },
+        "quality_score": 96.4,
+        "quality_grade": "excellent",
+        "quality_recommendations": [
+          "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        ],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    },
+    {
+      "fixture_id": "python_service",
+      "languages": [
+        "Python"
+      ],
+      "task": {
+        "task_id": "RF-dc4258d4",
+        "title": "Specify request handling for list_orders",
+        "description": "Make the request and response contract explicit for API target `list_orders`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_decorator\nSource file: src/orders.py\nReason: The function uses a recognized route decorator and is an API behavior extension point.\nConfidence: 0.85\nTarget kind: function\nTarget function: `list_orders`. Its implementation spans lines 16-18. Discovered parameters: limit. Existing documentation: Return recent orders up to the requested limit.\nEvidence details:\n- app.get(\"/orders\")\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+        "difficulty": "easy",
+        "relevant_files": [
+          "src/orders.py",
+          "tests/test_orders.py"
+        ],
+        "requirements": [
+          "Inspect the route registration and current request/response behavior for `list_orders` in `orders.py`.",
+          "Define required, optional, malformed, and boundary request fields for `list_orders`.",
+          "Add route-level tests for `list_orders` covering successful and unsuccessful requests."
+        ],
+        "acceptance_criteria": [
+          {
+            "description": "Valid requests to `list_orders` return the expected status code and response structure."
+          },
+          {
+            "description": "Missing or malformed request data to `list_orders` raises or returns a consistent client error."
+          }
+        ],
+        "test_scenarios": [
+          "Send a valid request to `list_orders` in `orders.py` and assert its status code and response body.",
+          "Send requests with missing and malformed fields to `list_orders` and assert the error response."
+        ],
+        "category": "api",
+        "difficulty_assessment": {
+          "difficulty": "easy",
+          "score": 3,
+          "reasons": [
+            "Multiple relevant files: +2",
+            "Multiple requirements: +1"
+          ],
+          "matched_complexity_keywords": []
+        },
+        "evidence": {
+          "evidence_type": "route_decorator",
+          "source_path": "src/orders.py",
+          "target_symbol": "list_orders",
+          "confidence": 0.85,
+          "rationale": "The function uses a recognized route decorator and is an API behavior extension point.",
+          "evidence_items": [
+            "app.get(\"/orders\")"
+          ]
+        },
+        "quality_score": 100.0,
+        "quality_grade": "excellent",
+        "quality_recommendations": [],
+        "validation_passed": true,
+        "rejection_details": null
+      }
+    }
+  ],
+  "rejected_sample": {
+    "fixture_id": "python_service",
+    "task": {
+      "task_id": "RF-DUP-SAMPLE",
+      "title": "Specify request handling for list_orders",
+      "description": "Make the request and response contract explicit for API target `list_orders`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_decorator\nSource file: src/orders.py\nReason: The function uses a recognized route decorator and is an API behavior extension point.\nConfidence: 0.85\nTarget kind: function\nTarget function: `list_orders`. Its implementation spans lines 16-18. Discovered parameters: limit. Existing documentation: Return recent orders up to the requested limit.\nEvidence details:\n- app.get(\"/orders\")\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+      "difficulty": "easy",
+      "relevant_files": [
+        "src/orders.py",
+        "tests/test_orders.py"
+      ],
+      "requirements": [
+        "Inspect the route registration and current request/response behavior for `list_orders` in `orders.py`.",
+        "Define required, optional, malformed, and boundary request fields for `list_orders`.",
+        "Add route-level tests for `list_orders` covering successful and unsuccessful requests."
+      ],
+      "acceptance_criteria": [
+        {
+          "description": "Valid requests to `list_orders` return the expected status code and response structure."
+        },
+        {
+          "description": "Missing or malformed request data to `list_orders` raises or returns a consistent client error."
+        }
+      ],
+      "test_scenarios": [
+        "Send a valid request to `list_orders` in `orders.py` and assert its status code and response body.",
+        "Send requests with missing and malformed fields to `list_orders` and assert the error response."
+      ]
+    },
+    "validation_result": {
+      "task_id": "RF-DUP-SAMPLE",
+      "passed": false,
+      "status": "failed",
+      "errors": [
+        "Task is a duplicate or near-duplicate of an earlier accepted task"
+      ],
+      "warnings": [],
+      "validated_task": null
+    }
+  }
+}

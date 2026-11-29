@@ -1,0 +1,1598 @@
+{
+  "benchmark_run_id": "bench-6c9e0d69",
+  "timestamp_utc": "2026-11-29T13:26:10.021831+00:00",
+  "repoforge_version": "0.1.0",
+  "git_commit": "ab2e7f0",
+  "python_version": "3.15.2",
+  "operating_system": "Windows 11",
+  "configuration": {
+    "requested_tasks_per_repo": 4,
+    "repetitions": 3,
+    "include_baseline": true
+  },
+  "repositories": [
+    {
+      "fixture_id": "c_cpp_engine",
+      "repository_name": "c_cpp_engine",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\c_cpp_engine",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 4,
+      "source_files_detected": 3,
+      "test_files_detected": 1,
+      "languages_detected": [
+        "C",
+        "C++"
+      ],
+      "frameworks_detected": [],
+      "unsupported_analysis_warnings": [],
+      "requested_task_count": 4,
+      "generated_task_count": 2,
+      "verified_task_count": 2,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 96.4,
+      "all_generated_average_quality_score": 96.4,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 2
+      },
+      "category_distribution": {
+        "refactoring": 1,
+        "bug_fix": 1
+      },
+      "semantic_diversity_score": 46.67,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-9f5d0b84",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        },
+        {
+          "task_id": "RF-ffbf5309",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.004179,
+      "generation_duration_seconds": 0.008606,
+      "validation_duration_seconds": 0.002354,
+      "total_duration_seconds": 0.017984,
+      "files_processed": 4,
+      "tasks_per_second": 111.21,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.012785,
+        "median_seconds": 0.017984,
+        "max_seconds": 0.019585
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-9f5d0b84",
+          "title": "Refactor write_packet in buffer.c",
+          "category": "refactoring",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-ffbf5309",
+          "title": "Complete unfinished logic in write_packet",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-9f5d0b84",
+          "title": "Refactor write_packet in buffer.c",
+          "description": "Refactor `write_packet`, which the analyzer identified as structurally complex or unusually large. Separate cohesive responsibilities where useful, keep the public contract stable, and avoid behavior changes.\n\nRepository evidence:\nCategory: refactoring\nEvidence type: function_complexity_indicator\nSource file: src/buffer.c\nReason: Heuristic structural analysis in C indicates a large or wide-parameter function.\nConfidence: 0.65\nTarget kind: function\nTarget function: `write_packet`. Its implementation spans lines 7-11. Discovered parameters: a, b, c, d, e, f, g.\nEvidence details:\n- Function has 7 parameters\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/buffer.c",
+            "tests/test_buffer.c"
+          ],
+          "requirements": [
+            "Map the responsibilities and observable behavior of `write_packet` before changing its structure.",
+            "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+            "Keep public signatures, return values, exceptions, and side effects compatible.",
+            "Keep C module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "The refactored `write_packet` in `buffer.c` preserves its documented behavior and public interface."
+            },
+            {
+              "description": "Existing tests for `buffer.c` pass, with focused tests covering any newly separated logic in `write_packet`."
+            }
+          ],
+          "test_scenarios": [
+            "Run existing tests that exercise `write_packet` in `buffer.c` before and after the refactor.",
+            "Test each extracted or reorganized path of `write_packet` with representative inputs."
+          ],
+          "category": "refactoring",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "function_complexity_indicator",
+            "source_path": "src/buffer.c",
+            "target_symbol": "write_packet",
+            "confidence": 0.65,
+            "rationale": "Heuristic structural analysis in C indicates a large or wide-parameter function.",
+            "evidence_items": [
+              "Function has 7 parameters"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-ffbf5309",
+          "title": "Complete unfinished logic in write_packet",
+          "description": "Investigate the unfinished-implementation signal associated with `write_packet`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: src/buffer.c\nReason: The C source contains an explicit incomplete-work comment marker.\nConfidence: 0.65\nTarget kind: function\nTarget function: `write_packet`. Its implementation spans lines 7-11. Discovered parameters: a, b, c, d, e, f, g.\nEvidence details:\n- // TODO: validate capacity bounds\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/buffer.c",
+            "tests/test_buffer.c"
+          ],
+          "requirements": [
+            "Trace `write_packet` in `buffer.c` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `write_packet`.",
+            "Add a regression test for `buffer.c` that fails before the fix and passes after it.",
+            "Keep C module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`write_packet` in `buffer.c` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `write_packet`, and existing `buffer.c` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `write_packet` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `buffer.c` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "src/buffer.c",
+            "target_symbol": "write_packet",
+            "confidence": 0.65,
+            "rationale": "The C source contains an explicit incomplete-work comment marker.",
+            "evidence_items": [
+              "// TODO: validate capacity bounds"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    },
+    {
+      "fixture_id": "go_api",
+      "repository_name": "go_api",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\go_api",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 3,
+      "source_files_detected": 2,
+      "test_files_detected": 1,
+      "languages_detected": [
+        "Go"
+      ],
+      "frameworks_detected": [
+        "Gin"
+      ],
+      "unsupported_analysis_warnings": [],
+      "requested_task_count": 4,
+      "generated_task_count": 2,
+      "verified_task_count": 2,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 98.2,
+      "all_generated_average_quality_score": 98.2,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 2
+      },
+      "category_distribution": {
+        "api": 1,
+        "bug_fix": 1
+      },
+      "semantic_diversity_score": 46.67,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-551a536d",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.002722,
+      "generation_duration_seconds": 0.006646,
+      "validation_duration_seconds": 0.001822,
+      "total_duration_seconds": 0.009367,
+      "files_processed": 3,
+      "tasks_per_second": 213.52,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.009041,
+        "median_seconds": 0.009367,
+        "max_seconds": 0.010997
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-e94ddfd3",
+          "title": "Specify request handling for Register",
+          "category": "api",
+          "validation_passed": true,
+          "automated_quality_score": 100.0,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 100.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-551a536d",
+          "title": "Complete unfinished logic in Register",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-e94ddfd3",
+          "title": "Specify request handling for Register",
+          "description": "Make the request and response contract explicit for API target `Register`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: handler.go\nReason: Heuristic pattern matched an HTTP route/handler registration in Go.\nConfidence: 0.70\nTarget kind: function\nTarget function: `Register`. Its implementation spans lines 12-18. Discovered parameters: gin.Engine.\nEvidence details:\n- r.GET(\"/items\", func(c *gin.Context) {\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "handler.go",
+            "handler_test.go"
+          ],
+          "requirements": [
+            "Inspect the route registration and current request/response behavior for `Register` in `handler.go`.",
+            "Define required, optional, malformed, and boundary request fields for `Register`.",
+            "Add route-level tests for `Register` covering successful and unsuccessful requests.",
+            "Keep Go module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "Valid requests to `Register` return the expected status code and response structure."
+            },
+            {
+              "description": "Missing or malformed request data to `Register` raises or returns a consistent client error."
+            }
+          ],
+          "test_scenarios": [
+            "Send a valid request to `Register` in `handler.go` and assert its status code and response body.",
+            "Send requests with missing and malformed fields to `Register` and assert the error response."
+          ],
+          "category": "api",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "route_handler_heuristic",
+            "source_path": "handler.go",
+            "target_symbol": "Register",
+            "confidence": 0.7,
+            "rationale": "Heuristic pattern matched an HTTP route/handler registration in Go.",
+            "evidence_items": [
+              "r.GET(\"/items\", func(c *gin.Context) {"
+            ]
+          },
+          "quality_score": 100.0,
+          "quality_grade": "excellent",
+          "quality_recommendations": [],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-551a536d",
+          "title": "Complete unfinished logic in Register",
+          "description": "Investigate the unfinished-implementation signal associated with `Register`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: handler.go\nReason: The Go source contains an explicit incomplete-work comment marker.\nConfidence: 0.65\nTarget kind: function\nTarget function: `Register`. Its implementation spans lines 12-18. Discovered parameters: gin.Engine.\nEvidence details:\n- // TODO: add structured request logging\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "handler.go",
+            "handler_test.go"
+          ],
+          "requirements": [
+            "Trace `Register` in `handler.go` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `Register`.",
+            "Add a regression test for `handler.go` that fails before the fix and passes after it.",
+            "Keep Go module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`Register` in `handler.go` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `Register`, and existing `handler.go` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `Register` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `handler.go` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "handler.go",
+            "target_symbol": "Register",
+            "confidence": 0.65,
+            "rationale": "The Go source contains an explicit incomplete-work comment marker.",
+            "evidence_items": [
+              "// TODO: add structured request logging"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    },
+    {
+      "fixture_id": "java_backend",
+      "repository_name": "java_backend",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\java_backend",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 3,
+      "source_files_detected": 2,
+      "test_files_detected": 1,
+      "languages_detected": [
+        "Java"
+      ],
+      "frameworks_detected": [
+        "Spring Boot"
+      ],
+      "unsupported_analysis_warnings": [],
+      "requested_task_count": 4,
+      "generated_task_count": 2,
+      "verified_task_count": 2,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 98.2,
+      "all_generated_average_quality_score": 98.2,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 2
+      },
+      "category_distribution": {
+        "api": 1,
+        "bug_fix": 1
+      },
+      "semantic_diversity_score": 46.67,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-dcf72a9c",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.00553,
+      "generation_duration_seconds": 0.007014,
+      "validation_duration_seconds": 0.002197,
+      "total_duration_seconds": 0.01281,
+      "files_processed": 3,
+      "tasks_per_second": 156.13,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.012544,
+        "median_seconds": 0.01281,
+        "max_seconds": 0.013788
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-41607537",
+          "title": "Strengthen API contract in UserController.java",
+          "category": "api",
+          "validation_passed": true,
+          "automated_quality_score": 100.0,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 100.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-dcf72a9c",
+          "title": "Resolve unfinished implementation in UserController.java",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-41607537",
+          "title": "Strengthen API contract in UserController.java",
+          "description": "Make the request and response contract explicit for API target `UserController.java`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: src/main/java/com/example/UserController.java\nReason: Heuristic pattern matched an HTTP route/handler registration in Java.\nConfidence: 0.70\nTarget kind: file\n\nEvidence details:\n- @GetMapping(\"/users\")\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/main/java/com/example/UserController.java",
+            "src/test/java/com/example/UserControllerTest.java"
+          ],
+          "requirements": [
+            "Inspect the route registration and current request/response behavior for `UserController.java` in `UserController.java`.",
+            "Define required, optional, malformed, and boundary request fields for `UserController.java`.",
+            "Add route-level tests for `UserController.java` covering successful and unsuccessful requests.",
+            "Keep Java module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "Valid requests to `UserController.java` return the expected status code and response structure."
+            },
+            {
+              "description": "Missing or malformed request data to `UserController.java` raises or returns a consistent client error."
+            }
+          ],
+          "test_scenarios": [
+            "Send a valid request to `UserController.java` in `UserController.java` and assert its status code and response body.",
+            "Send requests with missing and malformed fields to `UserController.java` and assert the error response."
+          ],
+          "category": "api",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "route_handler_heuristic",
+            "source_path": "src/main/java/com/example/UserController.java",
+            "target_symbol": null,
+            "confidence": 0.7,
+            "rationale": "Heuristic pattern matched an HTTP route/handler registration in Java.",
+            "evidence_items": [
+              "@GetMapping(\"/users\")"
+            ]
+          },
+          "quality_score": 100.0,
+          "quality_grade": "excellent",
+          "quality_recommendations": [],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-dcf72a9c",
+          "title": "Resolve unfinished implementation in UserController.java",
+          "description": "Investigate the unfinished-implementation signal associated with `UserController.java`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: src/main/java/com/example/UserController.java\nReason: The Java source contains an explicit incomplete-work comment marker.\nConfidence: 0.65\nTarget kind: file\n\nEvidence details:\n- // TODO: support cursor pagination\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/main/java/com/example/UserController.java",
+            "src/test/java/com/example/UserControllerTest.java"
+          ],
+          "requirements": [
+            "Trace `UserController.java` in `UserController.java` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `UserController.java`.",
+            "Add a regression test for `UserController.java` that fails before the fix and passes after it.",
+            "Keep Java module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`UserController.java` in `UserController.java` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `UserController.java`, and existing `UserController.java` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `UserController.java` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `UserController.java` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "src/main/java/com/example/UserController.java",
+            "target_symbol": null,
+            "confidence": 0.65,
+            "rationale": "The Java source contains an explicit incomplete-work comment marker.",
+            "evidence_items": [
+              "// TODO: support cursor pagination"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    },
+    {
+      "fixture_id": "js_ts_web",
+      "repository_name": "js_ts_web",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\js_ts_web",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 5,
+      "source_files_detected": 3,
+      "test_files_detected": 1,
+      "languages_detected": [
+        "TypeScript",
+        "JavaScript"
+      ],
+      "frameworks_detected": [
+        "Express.js"
+      ],
+      "unsupported_analysis_warnings": [],
+      "requested_task_count": 4,
+      "generated_task_count": 3,
+      "verified_task_count": 3,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 97.6,
+      "all_generated_average_quality_score": 97.6,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 3
+      },
+      "category_distribution": {
+        "api": 1,
+        "refactoring": 1,
+        "bug_fix": 1
+      },
+      "semantic_diversity_score": 65.0,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-4638b95e",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        },
+        {
+          "task_id": "RF-686b2874",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.003656,
+      "generation_duration_seconds": 0.018529,
+      "validation_duration_seconds": 0.004866,
+      "total_duration_seconds": 0.022185,
+      "files_processed": 5,
+      "tasks_per_second": 135.23,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.021986,
+        "median_seconds": 0.022185,
+        "max_seconds": 0.023148
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-2523ba17",
+          "title": "Specify request handling for registerRoutes",
+          "category": "api",
+          "validation_passed": true,
+          "automated_quality_score": 100.0,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 100.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-4638b95e",
+          "title": "Refactor sumMetrics in utils.js",
+          "category": "refactoring",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-686b2874",
+          "title": "Complete unfinished logic in registerRoutes",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-2523ba17",
+          "title": "Specify request handling for registerRoutes",
+          "description": "Make the request and response contract explicit for API target `registerRoutes`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_handler_heuristic\nSource file: src/server.ts\nReason: Heuristic pattern matched an HTTP route/handler registration in TypeScript.\nConfidence: 0.70\nTarget kind: function\nTarget function: `registerRoutes`. Its implementation spans lines 14-19. Discovered parameters: app.\nEvidence details:\n- app.get(\"/health\", (_req: any, res: any) => {\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/server.ts",
+            "src/server.test.ts"
+          ],
+          "requirements": [
+            "Inspect the route registration and current request/response behavior for `registerRoutes` in `server.ts`.",
+            "Define required, optional, malformed, and boundary request fields for `registerRoutes`.",
+            "Add route-level tests for `registerRoutes` covering successful and unsuccessful requests.",
+            "Keep TypeScript module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "Valid requests to `registerRoutes` return the expected status code and response structure."
+            },
+            {
+              "description": "Missing or malformed request data to `registerRoutes` raises or returns a consistent client error."
+            }
+          ],
+          "test_scenarios": [
+            "Send a valid request to `registerRoutes` in `server.ts` and assert its status code and response body.",
+            "Send requests with missing and malformed fields to `registerRoutes` and assert the error response."
+          ],
+          "category": "api",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "route_handler_heuristic",
+            "source_path": "src/server.ts",
+            "target_symbol": "registerRoutes",
+            "confidence": 0.7,
+            "rationale": "Heuristic pattern matched an HTTP route/handler registration in TypeScript.",
+            "evidence_items": [
+              "app.get(\"/health\", (_req: any, res: any) => {"
+            ]
+          },
+          "quality_score": 100.0,
+          "quality_grade": "excellent",
+          "quality_recommendations": [],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-4638b95e",
+          "title": "Refactor sumMetrics in utils.js",
+          "description": "Refactor `sumMetrics`, which the analyzer identified as structurally complex or unusually large. Separate cohesive responsibilities where useful, keep the public contract stable, and avoid behavior changes.\n\nRepository evidence:\nCategory: refactoring\nEvidence type: function_complexity_indicator\nSource file: src/utils.js\nReason: Heuristic structural analysis in JavaScript indicates a large or wide-parameter function.\nConfidence: 0.65\nTarget kind: function\nTarget function: `sumMetrics`. Its implementation spans lines 7-9. Discovered parameters: a, b, c, d, e, f, g.\nEvidence details:\n- Function has 7 parameters\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/utils.js"
+          ],
+          "requirements": [
+            "Map the responsibilities and observable behavior of `sumMetrics` before changing its structure.",
+            "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+            "Keep public signatures, return values, exceptions, and side effects compatible.",
+            "Keep JavaScript module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "The refactored `sumMetrics` in `utils.js` preserves its documented behavior and public interface."
+            },
+            {
+              "description": "Existing tests for `utils.js` pass, with focused tests covering any newly separated logic in `sumMetrics`."
+            }
+          ],
+          "test_scenarios": [
+            "Run existing tests that exercise `sumMetrics` in `utils.js` before and after the refactor.",
+            "Test each extracted or reorganized path of `sumMetrics` with representative inputs."
+          ],
+          "category": "refactoring",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 1,
+            "reasons": [
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "function_complexity_indicator",
+            "source_path": "src/utils.js",
+            "target_symbol": "sumMetrics",
+            "confidence": 0.65,
+            "rationale": "Heuristic structural analysis in JavaScript indicates a large or wide-parameter function.",
+            "evidence_items": [
+              "Function has 7 parameters"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-686b2874",
+          "title": "Complete unfinished logic in registerRoutes",
+          "description": "Investigate the unfinished-implementation signal associated with `registerRoutes`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: src/server.ts\nReason: The TypeScript source contains an explicit incomplete-work comment marker.\nConfidence: 0.65\nTarget kind: function\nTarget function: `registerRoutes`. Its implementation spans lines 14-19. Discovered parameters: app.\nEvidence details:\n- // TODO: add request rate limiting middleware\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "medium",
+          "relevant_files": [
+            "src/server.ts",
+            "src/server.test.ts"
+          ],
+          "requirements": [
+            "Trace `registerRoutes` in `server.ts` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `registerRoutes`.",
+            "Add a regression test for `server.ts` that fails before the fix and passes after it.",
+            "Keep TypeScript module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`registerRoutes` in `server.ts` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `registerRoutes`, and existing `server.ts` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `registerRoutes` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `server.ts` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "medium",
+            "score": 4,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1",
+              "Complex engineering concepts (rate limiting): +1"
+            ],
+            "matched_complexity_keywords": [
+              "rate limiting"
+            ]
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "src/server.ts",
+            "target_symbol": "registerRoutes",
+            "confidence": 0.65,
+            "rationale": "The TypeScript source contains an explicit incomplete-work comment marker.",
+            "evidence_items": [
+              "// TODO: add request rate limiting middleware"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    },
+    {
+      "fixture_id": "polyglot_mixed",
+      "repository_name": "polyglot_mixed",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\polyglot_mixed",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 4,
+      "source_files_detected": 3,
+      "test_files_detected": 0,
+      "languages_detected": [
+        "JavaScript",
+        "TypeScript",
+        "Python"
+      ],
+      "frameworks_detected": [],
+      "unsupported_analysis_warnings": [
+        {
+          "path": "broken.js",
+          "language": "JavaScript",
+          "reason": "Unbalanced braces detected; structural extraction may be incomplete."
+        }
+      ],
+      "requested_task_count": 4,
+      "generated_task_count": 3,
+      "verified_task_count": 3,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 96.4,
+      "all_generated_average_quality_score": 96.4,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 3
+      },
+      "category_distribution": {
+        "security": 1,
+        "refactoring": 1,
+        "bug_fix": 1
+      },
+      "semantic_diversity_score": 65.0,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-9ad25d71",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        },
+        {
+          "task_id": "RF-7e44f00f",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        },
+        {
+          "task_id": "RF-9ffb76e3",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.003,
+      "generation_duration_seconds": 0.017792,
+      "validation_duration_seconds": 0.004365,
+      "total_duration_seconds": 0.020792,
+      "files_processed": 4,
+      "tasks_per_second": 144.29,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.02064,
+        "median_seconds": 0.020792,
+        "max_seconds": 0.021026
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-9ad25d71",
+          "title": "Define input validation for load_report",
+          "category": "security",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-7e44f00f",
+          "title": "Refactor dispatchJob in dispatcher.ts",
+          "category": "refactoring",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-9ffb76e3",
+          "title": "Complete unfinished logic in load_report",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-9ad25d71",
+          "title": "Define input validation for load_report",
+          "description": "Review the input boundary associated with `load_report`. Document accepted input shapes and define predictable handling for missing, malformed, and unexpected values. Do not assume the presence of an input boundary proves a vulnerability.\n\nRepository evidence:\nCategory: security\nEvidence type: untrusted_file_path\nSource file: worker.py\nReason: A value derived from an input boundary appears to reach a filesystem operation. Review path normalization, containment checks, and traversal protections.\nConfidence: 0.80\nTarget kind: function\nTarget function: `load_report`. Its implementation spans lines 1-3. Discovered parameters: request.\nEvidence details:\n- return open(request.filename).read()\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "worker.py"
+          ],
+          "requirements": [
+            "Trace the input or sensitive operation to determine whether the data is trusted.",
+            "Define validation and safe failure behavior consistent with the application's existing contract.",
+            "Add tests for malformed or hostile input and for valid input."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "Untrusted or malformed input to `load_report` in `worker.py` is rejected or handled safely at the relevant boundary."
+            },
+            {
+              "description": "Tests for `load_report` demonstrate safe failure behavior while preserving supported valid-input behavior."
+            }
+          ],
+          "test_scenarios": [
+            "Exercise `load_report` in `worker.py` with malformed or hostile input and verify safe handling.",
+            "Exercise `load_report` in `worker.py` with valid input and verify normal behavior is preserved."
+          ],
+          "category": "security",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 2,
+            "reasons": [
+              "Multiple requirements: +1",
+              "Complex engineering concepts (security): +1"
+            ],
+            "matched_complexity_keywords": [
+              "security"
+            ]
+          },
+          "evidence": {
+            "evidence_type": "untrusted_file_path",
+            "source_path": "worker.py",
+            "target_symbol": "load_report",
+            "confidence": 0.8,
+            "rationale": "A value derived from an input boundary appears to reach a filesystem operation. Review path normalization, containment checks, and traversal protections.",
+            "evidence_items": [
+              "return open(request.filename).read()"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-7e44f00f",
+          "title": "Refactor dispatchJob in dispatcher.ts",
+          "description": "Refactor `dispatchJob`, which the analyzer identified as structurally complex or unusually large. Separate cohesive responsibilities where useful, keep the public contract stable, and avoid behavior changes.\n\nRepository evidence:\nCategory: refactoring\nEvidence type: function_complexity_indicator\nSource file: dispatcher.ts\nReason: Heuristic structural analysis in TypeScript indicates a large or wide-parameter function.\nConfidence: 0.65\nTarget kind: function\nTarget function: `dispatchJob`. Its implementation spans lines 5-7. Discovered parameters: a, b, c, d, e, f, g.\nEvidence details:\n- Function has 7 parameters\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "dispatcher.ts"
+          ],
+          "requirements": [
+            "Map the responsibilities and observable behavior of `dispatchJob` before changing its structure.",
+            "Extract or simplify cohesive logic without introducing unnecessary abstractions.",
+            "Keep public signatures, return values, exceptions, and side effects compatible.",
+            "Keep TypeScript module exports, types, and interfaces consistent with the repository."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "The refactored `dispatchJob` in `dispatcher.ts` preserves its documented behavior and public interface."
+            },
+            {
+              "description": "Existing tests for `dispatcher.ts` pass, with focused tests covering any newly separated logic in `dispatchJob`."
+            }
+          ],
+          "test_scenarios": [
+            "Run existing tests that exercise `dispatchJob` in `dispatcher.ts` before and after the refactor.",
+            "Test each extracted or reorganized path of `dispatchJob` with representative inputs."
+          ],
+          "category": "refactoring",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 1,
+            "reasons": [
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "function_complexity_indicator",
+            "source_path": "dispatcher.ts",
+            "target_symbol": "dispatchJob",
+            "confidence": 0.65,
+            "rationale": "Heuristic structural analysis in TypeScript indicates a large or wide-parameter function.",
+            "evidence_items": [
+              "Function has 7 parameters"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-9ffb76e3",
+          "title": "Complete unfinished logic in load_report",
+          "description": "Investigate the unfinished-implementation signal associated with `load_report`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: worker.py\nReason: The source contains an explicit incomplete-work marker that warrants investigation.\nConfidence: 0.75\nTarget kind: function\nTarget function: `load_report`. Its implementation spans lines 1-3. Discovered parameters: request.\nEvidence details:\n- # TODO: sanitize report path\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "worker.py"
+          ],
+          "requirements": [
+            "Trace `load_report` in `worker.py` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `load_report`.",
+            "Add a regression test for `worker.py` that fails before the fix and passes after it."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`load_report` in `worker.py` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `load_report`, and existing `worker.py` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `load_report` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `worker.py` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 1,
+            "reasons": [
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "worker.py",
+            "target_symbol": "load_report",
+            "confidence": 0.75,
+            "rationale": "The source contains an explicit incomplete-work marker that warrants investigation.",
+            "evidence_items": [
+              "# TODO: sanitize report path"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    },
+    {
+      "fixture_id": "python_service",
+      "repository_name": "python_service",
+      "repository_path": "C:\\Users\\saive\\OneDrive\\Desktop\\repoforge-ai\\benchmarks\\fixtures\\python_service",
+      "pipeline_status": "completed_with_warnings",
+      "files_scanned": 3,
+      "source_files_detected": 2,
+      "test_files_detected": 1,
+      "languages_detected": [
+        "Python"
+      ],
+      "frameworks_detected": [
+        "FastAPI",
+        "Pytest"
+      ],
+      "unsupported_analysis_warnings": [],
+      "requested_task_count": 4,
+      "generated_task_count": 3,
+      "verified_task_count": 3,
+      "rejected_task_count": 0,
+      "verification_success_rate": 100.0,
+      "verified_average_quality_score": 97.18,
+      "all_generated_average_quality_score": 97.18,
+      "overall_quality_grade": "excellent",
+      "quality_grade_distribution": {
+        "excellent": 3
+      },
+      "category_distribution": {
+        "api": 1,
+        "bug_fix": 1,
+        "performance": 1
+      },
+      "semantic_diversity_score": 65.0,
+      "quality_recommendations": [
+        {
+          "task_id": "RF-df3ee7be",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        },
+        {
+          "task_id": "RF-184d9c1c",
+          "recommendation": "Replace generic boilerplate with repository-specific details."
+        },
+        {
+          "task_id": "RF-184d9c1c",
+          "recommendation": "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+        }
+      ],
+      "validation_errors": [],
+      "analysis_duration_seconds": 0.003719,
+      "generation_duration_seconds": 0.01942,
+      "validation_duration_seconds": 0.00508,
+      "total_duration_seconds": 0.023286,
+      "files_processed": 3,
+      "tasks_per_second": 128.83,
+      "timing_stats": {
+        "repetitions": 3,
+        "min_seconds": 0.023139,
+        "median_seconds": 0.023286,
+        "max_seconds": 0.024462
+      },
+      "task_evaluations": [
+        {
+          "task_id": "RF-a411703b",
+          "title": "Specify request handling for list_orders",
+          "category": "api",
+          "validation_passed": true,
+          "automated_quality_score": 100.0,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 100.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-df3ee7be",
+          "title": "Complete unfinished logic in export_invoice",
+          "category": "bug_fix",
+          "validation_passed": true,
+          "automated_quality_score": 96.4,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 100.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        },
+        {
+          "task_id": "RF-184d9c1c",
+          "title": "Evaluate nested-loop cost in match_orders",
+          "category": "performance",
+          "validation_passed": true,
+          "automated_quality_score": 95.15,
+          "automated_grade": "excellent",
+          "dimensions": {
+            "specificity": 95.0,
+            "repository_relevance": 100.0,
+            "actionability": 100.0,
+            "acceptance_criteria": 82.0,
+            "testability": 100.0,
+            "originality": 100.0
+          },
+          "semantic_originality_penalty": 0.0,
+          "correctness_status": "requires_human_review",
+          "human_review_required": true,
+          "human_review_notes": "Automated structural validation and heuristic scoring do not prove semantic correctness against runtime behavior."
+        }
+      ],
+      "baseline_comparison": {
+        "strategy": "file_only_round_robin_templates",
+        "generated_count": 4,
+        "verified_count": 4,
+        "rejected_count": 0,
+        "verification_success_rate": 100.0,
+        "verified_average_quality_score": 94.05,
+        "semantic_diversity_score": 78.33,
+        "evidence_grounded_tasks": 0,
+        "limitations": "Baseline selects candidate files without AST/structural intelligence or evidence detection; it measures structural grounding rather than semantic correctness."
+      },
+      "sample_tasks": [
+        {
+          "task_id": "RF-a411703b",
+          "title": "Specify request handling for list_orders",
+          "description": "Make the request and response contract explicit for API target `list_orders`. Follow the repository's existing conventions for validation, status codes, response structure, and error handling.\n\nRepository evidence:\nCategory: api\nEvidence type: route_decorator\nSource file: src/orders.py\nReason: The function uses a recognized route decorator and is an API behavior extension point.\nConfidence: 0.85\nTarget kind: function\nTarget function: `list_orders`. Its implementation spans lines 16-18. Discovered parameters: limit. Existing documentation: Return recent orders up to the requested limit.\nEvidence details:\n- app.get(\"/orders\")\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/orders.py",
+            "tests/test_orders.py"
+          ],
+          "requirements": [
+            "Inspect the route registration and current request/response behavior for `list_orders` in `orders.py`.",
+            "Define required, optional, malformed, and boundary request fields for `list_orders`.",
+            "Add route-level tests for `list_orders` covering successful and unsuccessful requests."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "Valid requests to `list_orders` return the expected status code and response structure."
+            },
+            {
+              "description": "Missing or malformed request data to `list_orders` raises or returns a consistent client error."
+            }
+          ],
+          "test_scenarios": [
+            "Send a valid request to `list_orders` in `orders.py` and assert its status code and response body.",
+            "Send requests with missing and malformed fields to `list_orders` and assert the error response."
+          ],
+          "category": "api",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "route_decorator",
+            "source_path": "src/orders.py",
+            "target_symbol": "list_orders",
+            "confidence": 0.85,
+            "rationale": "The function uses a recognized route decorator and is an API behavior extension point.",
+            "evidence_items": [
+              "app.get(\"/orders\")"
+            ]
+          },
+          "quality_score": 100.0,
+          "quality_grade": "excellent",
+          "quality_recommendations": [],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-df3ee7be",
+          "title": "Complete unfinished logic in export_invoice",
+          "description": "Investigate the unfinished-implementation signal associated with `export_invoice`. Determine the intended behavior from callers, tests, and documentation, then complete the missing path without changing unrelated behavior.\n\nRepository evidence:\nCategory: bug_fix\nEvidence type: incomplete_implementation_marker\nSource file: src/orders.py\nReason: The source contains an explicit incomplete-work marker that warrants investigation.\nConfidence: 0.75\nTarget kind: function\nTarget function: `export_invoice`. Its implementation spans lines 31-35. Discovered parameters: request. Existing documentation: Read an invoice template from the requested filename.\nEvidence details:\n- # TODO: enforce allowed invoice directory\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "easy",
+          "relevant_files": [
+            "src/orders.py",
+            "tests/test_orders.py"
+          ],
+          "requirements": [
+            "Trace `export_invoice` in `orders.py` through its callers and existing tests.",
+            "Define the expected behavior for the identified incomplete or failing path in `export_invoice`.",
+            "Add a regression test for `orders.py` that fails before the fix and passes after it."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "`export_invoice` in `orders.py` returns the expected result or raises the documented error for the reproduced case."
+            },
+            {
+              "description": "A regression test covers `export_invoice`, and existing `orders.py` behavior is preserved."
+            }
+          ],
+          "test_scenarios": [
+            "Reproduce the incomplete or failing path in `export_invoice` and assert the corrected outcome.",
+            "Run valid-input and related regression tests for `orders.py` to confirm no regressions."
+          ],
+          "category": "bug_fix",
+          "difficulty_assessment": {
+            "difficulty": "easy",
+            "score": 3,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1"
+            ],
+            "matched_complexity_keywords": []
+          },
+          "evidence": {
+            "evidence_type": "incomplete_implementation_marker",
+            "source_path": "src/orders.py",
+            "target_symbol": "export_invoice",
+            "confidence": 0.75,
+            "rationale": "The source contains an explicit incomplete-work marker that warrants investigation.",
+            "evidence_items": [
+              "# TODO: enforce allowed invoice directory"
+            ]
+          },
+          "quality_score": 96.4,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        },
+        {
+          "task_id": "RF-184d9c1c",
+          "title": "Evaluate nested-loop cost in match_orders",
+          "description": "Evaluate the nested-loop signal associated with `match_orders`. Determine whether the loop structure causes avoidable work for realistic input sizes before changing the implementation. Do not assume nested loops alone prove a performance bottleneck.\n\nRepository evidence:\nCategory: performance\nEvidence type: nested_loop\nSource file: src/orders.py\nReason: Nested loops were detected in this scope. Review iteration cost and input-size behavior before proposing optimization.\nConfidence: 0.60\nTarget kind: function\nTarget function: `match_orders`. Its implementation spans lines 21-28. Discovered parameters: orders, rules. Existing documentation: Match orders against active pricing rules.\nEvidence details:\n- for rule in rules:\n\nTreat analyzer output as a lead to investigate, not as proof of a defect, vulnerability, or bottleneck. Confirm the behavior in the surrounding code and tests before deciding on implementation.",
+          "difficulty": "medium",
+          "relevant_files": [
+            "src/orders.py",
+            "tests/test_orders.py"
+          ],
+          "requirements": [
+            "Identify representative input sizes and the expected output before optimization.",
+            "Measure or otherwise substantiate the suspected repeated work.",
+            "If a bottleneck is confirmed, reduce unnecessary work without changing results."
+          ],
+          "acceptance_criteria": [
+            {
+              "description": "A benchmark or repeatable measurement documents the baseline and optimization effect for `match_orders` in `orders.py`."
+            },
+            {
+              "description": "`match_orders` in `orders.py` produces equivalent results for representative and boundary inputs."
+            }
+          ],
+          "test_scenarios": [
+            "Measure `match_orders` in `orders.py` with small and representative larger inputs.",
+            "Compare output correctness and performance measurements of `match_orders` before and after any change."
+          ],
+          "category": "performance",
+          "difficulty_assessment": {
+            "difficulty": "medium",
+            "score": 4,
+            "reasons": [
+              "Multiple relevant files: +2",
+              "Multiple requirements: +1",
+              "Complex engineering concepts (performance): +1"
+            ],
+            "matched_complexity_keywords": [
+              "performance"
+            ]
+          },
+          "evidence": {
+            "evidence_type": "nested_loop",
+            "source_path": "src/orders.py",
+            "target_symbol": "match_orders",
+            "confidence": 0.6,
+            "rationale": "Nested loops were detected in this scope. Review iteration cost and input-size behavior before proposing optimization.",
+            "evidence_items": [
+              "for rule in rules:"
+            ]
+          },
+          "quality_score": 95.15,
+          "quality_grade": "excellent",
+          "quality_recommendations": [
+            "Replace generic boilerplate with repository-specific details.",
+            "Describe observable outcomes, such as expected return values, errors, state changes, or system behavior."
+          ],
+          "validation_passed": true,
+          "rejection_details": null
+        }
+      ]
+    }
+  ],
+  "aggregate": {
+    "repositories_evaluated": 6,
+    "languages_covered": [
+      "C",
+      "C++",
+      "Go",
+      "Java",
+      "JavaScript",
+      "Python",
+      "TypeScript"
+    ],
+    "total_files_scanned": 22,
+    "total_source_files_detected": 15,
+    "total_test_files_detected": 5,
+    "total_requested_tasks": 24,
+    "total_generated_tasks": 15,
+    "total_verified_tasks": 15,
+    "total_rejected_tasks": 0,
+    "overall_verification_success_rate": 100.0,
+    "mean_verified_quality_score": 97.33,
+    "mean_diversity_score": 55.84,
+    "total_unsupported_warnings": 1,
+    "total_duration_seconds": 0.106424,
+    "grade_distribution": {
+      "excellent": 15
+    },
+    "category_distribution": {
+      "refactoring": 3,
+      "bug_fix": 6,
+      "api": 4,
+      "security": 1,
+      "performance": 1
+    }
+  },
+  "limitations": [
+    "Non-Python structural analysis uses heuristic regex and brace matching rather than a full compiler AST.",
+    "Automated quality scores and structural validation do not establish semantic correctness.",
+    "Small local fixture repositories measure deterministic correctness rather than large-scale corpus latency."
+  ]
+}

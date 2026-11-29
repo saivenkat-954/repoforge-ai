@@ -2,6 +2,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from repoforge.benchmarking.benchmark_runner import run_benchmark_suite
+from repoforge.benchmarking.report_generator import export_benchmark_reports
 from repoforge.exporter import export_report
 from repoforge.pipeline import run_pipeline
 
@@ -103,6 +105,65 @@ def generate_command(args):
         return 1
 
 
+def benchmark_command(args):
+    output_directory = Path(args.output).expanduser().resolve()
+
+    try:
+        if not args.suite and not args.repo:
+            raise ValueError("Provide either --suite all or --repo <path>")
+
+        repositories = None
+        if args.repo:
+            repo_path = Path(args.repo).expanduser().resolve()
+            if not repo_path.exists() or not repo_path.is_dir():
+                raise ValueError(f"Invalid repository directory: {repo_path}")
+            repositories = [repo_path]
+
+        print("\n===================================")
+        print("      REPOFORGE AI BENCHMARK")
+        print("===================================\n")
+
+        suite_result = run_benchmark_suite(
+            repositories=repositories,
+            fixtures_dir=Path(args.fixtures_dir).expanduser().resolve(),
+            count=args.count,
+            repetitions=args.repetitions,
+            include_baseline=not args.no_baseline,
+        )
+
+        files = export_benchmark_reports(suite_result, output_directory=output_directory)
+        agg = suite_result.aggregate
+
+        print(f"Benchmark Run ID:  {suite_result.benchmark_run_id}")
+        print(f"Repositories:      {agg.repositories_evaluated}")
+        print(f"Languages:         {', '.join(agg.languages_covered) or 'None'}")
+        print(f"Generated:         {agg.total_generated_tasks}")
+        print(f"Verified:          {agg.total_verified_tasks}")
+        print(f"Rejected:          {agg.total_rejected_tasks}")
+        print(f"Success rate:      {agg.overall_verification_success_rate}%")
+        print(f"Mean verified avg: {agg.mean_verified_quality_score}")
+        print(f"Mean diversity:    {agg.mean_diversity_score}")
+        print(f"Warnings:          {agg.total_unsupported_warnings}")
+        print(f"Total time (s):    {agg.total_duration_seconds}")
+
+        print("\n========== OUTPUT FILES ==========")
+        for file_type, file_path in files.items():
+            print(f"{file_type.upper()}: {file_path}")
+
+        return 0
+
+    except (ValueError, OSError) as error:
+        print(f"\nRepoForge benchmark error: {error}", file=sys.stderr)
+        return 1
+
+    except Exception as error:
+        print(
+            f"\nUnexpected error: {type(error).__name__}: {error}",
+            file=sys.stderr,
+        )
+        return 1
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="repoforge",
@@ -141,6 +202,50 @@ def main():
     )
 
     generate_parser.set_defaults(func=generate_command)
+
+    benchmark_parser = subparsers.add_parser(
+        "benchmark",
+        help="Run reproducible benchmarks on fixture or target repositories.",
+    )
+    benchmark_parser.add_argument(
+        "--suite",
+        choices=["all"],
+        help="Run the full benchmark fixture suite.",
+    )
+    benchmark_parser.add_argument(
+        "--repo",
+        help="Path to a single repository to benchmark.",
+    )
+    benchmark_parser.add_argument(
+        "--fixtures-dir",
+        default="benchmarks/fixtures",
+        help="Directory containing benchmark fixture repositories.",
+    )
+    benchmark_parser.add_argument(
+        "--count",
+        type=int,
+        choices=range(1, 7),
+        default=4,
+        metavar="1-6",
+        help="Number of tasks to request per repository (1-6).",
+    )
+    benchmark_parser.add_argument(
+        "--repetitions",
+        type=int,
+        default=1,
+        help="Number of benchmark repetitions per repository.",
+    )
+    benchmark_parser.add_argument(
+        "--output",
+        default="./benchmarks/results",
+        help="Directory for benchmark reports.",
+    )
+    benchmark_parser.add_argument(
+        "--no-baseline",
+        action="store_true",
+        help="Skip the file-only baseline comparison.",
+    )
+    benchmark_parser.set_defaults(func=benchmark_command)
 
     args = parser.parse_args()
     return args.func(args)
