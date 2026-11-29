@@ -9,12 +9,15 @@ from repoforge.agents import AgentAdapter, AgentExecutionStatus, AgentInput, Age
 from repoforge.evaluation import (
     AgentEvaluationReport,
     EvaluationStatus,
+    TaskCorrectnessStatus,
+    _extract_changed_files,
     evaluate_task,
     export_evaluation_reports,
 )
 from repoforge.task_generation.schemas import CodingTask
 from repoforge.verification import (
     BehavioralStatus,
+    CommandSpec,
     SandboxStatus,
     StageStatus,
     TestDiscoveryStatus,
@@ -280,3 +283,191 @@ def test_export_writes_unified_json_and_markdown(tmp_path):
     assert "baseline tests passed" in markdown
     assert "Acceptance criteria require human review." in markdown
     assert "diff --git a/app.py b/app.py" in markdown
+    assert "**Timestamp (UTC):** 2026-01-01T00:00:00+00:00" in markdown
+    assert "**Task correctness status:** `requires_human_review`" in markdown
+
+
+def test_changed_file_extraction_handles_added_deleted_empty_and_missing():
+    assert _extract_changed_files(None) == []
+    assert _extract_changed_files("   \n") == []
+
+    patch = (
+        "diff --git a/src/app.py b/src/app.py\n"
+        "--- a/src/app.py\n"
+        "+++ b/src/app.py\n"
+        "@@ -1 +1 @@\n-a\n+b\n"
+        "diff --git a/src/new_file.py b/src/new_file.py\n"
+        "--- /dev/null\n"
+        "+++ b/src/new_file.py\n"
+        "@@ -0,0 +1 @@\n+x = 1\n"
+        "diff --git a/src/old_file.py b/src/old_file.py\n"
+        "--- a/src/old_file.py\n"
+        "+++ /dev/null\n"
+        "@@ -1 +0,0 @@\n-y = 2\n"
+        "--- a/C:/Users/me/AppData/Local/Temp/repoforge_agent_123/workspace/src/leak.py\n"
+    )
+    extracted = _extract_changed_files(patch)
+    assert extracted == ["src/app.py", "src/new_file.py", "src/old_file.py"]
+    assert "/dev/null" not in extracted
+    assert "dev/null" not in extracted
+
+
+def test_execution_disabled_reports_accurate_skip_reason_and_status(tmp_path, monkeypatch):
+    repository = _repository(tmp_path / "source")
+    adapter = _FakeAdapter(
+        AgentResult(
+            status=AgentExecutionStatus.SUCCEEDED,
+            patch="diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n",
+        )
+    )
+    cmd = CommandSpec(
+        executable="python",
+        args=["-m", "pytest", "-q"],
+        framework="pytest",
+        language="Python",
+        docker_image="python:3.11-slim",
+    )
+
+    def fake_verify(**kwargs):
+        return VerificationReport(
+            verification_id="verify-noexec",
+            repository_identifier="python_service",
+            task_id="RF-EVAL-001",
+            timestamp_utc="2026-01-01T00:00:00+00:00",
+            verification_status=VerificationStatus.REQUIRES_HUMAN_REVIEW,
+            schema_valid=True,
+            evidence_valid=True,
+            test_discovery_status=TestDiscoveryStatus.FOUND,
+            sandbox_status=SandboxStatus.SKIPPED,
+            execution_status=StageStatus.SKIPPED,
+            behavioral_verification_status=BehavioralStatus.NOT_EXECUTED,
+            discovered_test_frameworks=["pytest"],
+            approved_commands=[cmd],
+            executed_commands=[],
+            requires_human_review=True,
+            metadata={"execute_requested": False},
+        )
+
+    monkeypatch.setattr("repoforge.evaluation.verify_repository", fake_verify)
+    report = asyncio.run(
+        evaluate_task(repository, _task(), adapter=adapter, execute_verification=False)
+    )
+
+    assert report.task_correctness_status is TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_SKIPPED
+    assert "execute_verification=False" in report.human_review_note
+    assert "Baseline repository tests passed" not in report.human_review_note
+    assert report.changed_files == ["app.py"]
+
+    files = export_evaluation_reports(report, tmp_path / "out")
+    md = Path(files["markdown"]).read_text(encoding="utf-8")
+    assert "Execution disabled by configuration" in md
+    assert "Approved commands (available checks): python -m pytest -q" in md
+    assert "Executed commands (executed checks): None" in md
+    assert "- `app.py`" in md
+
+
+def test_docker_unavailable_reports_accurate_skip_reason(tmp_path, monkeypatch):
+    repository = _repository(tmp_path / "source")
+    adapter = _FakeAdapter(AgentResult(status=AgentExecutionStatus.SUCCEEDED))
+
+    monkeypatch.setattr(
+        "repoforge.evaluation.verify_repository",
+        lambda **kwargs: VerificationReport(
+            verification_id="verify-nodocker",
+            repository_identifier="repo",
+            task_id="RF-EVAL-001",
+            timestamp_utc="2026-01-01T00:00:00+00:00",
+            verification_status=VerificationStatus.REQUIRES_HUMAN_REVIEW,
+            schema_valid=True,
+            evidence_valid=True,
+            test_discovery_status=TestDiscoveryStatus.FOUND,
+            sandbox_status=SandboxStatus.UNAVAILABLE,
+            execution_status=StageStatus.SKIPPED,
+            behavioral_verification_status=BehavioralStatus.NOT_EXECUTED,
+            discovered_test_frameworks=["pytest"],
+            requires_human_review=True,
+            metadata={"execute_requested": True},
+        ),
+    )
+
+    report = asyncio.run(evaluate_task(repository, _task(), adapter=adapter))
+    assert report.task_correctness_status is TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_SKIPPED
+    assert "Docker sandbox is unavailable" in report.human_review_note
+    assert "Baseline repository tests passed" not in report.human_review_note
+
+
+def test_agent_failure_sets_not_verified_agent_failed_status(tmp_path, monkeypatch):
+    repository = _repository(tmp_path / "source")
+    adapter = _FakeAdapter(
+        AgentResult(
+            status=AgentExecutionStatus.FAILED,
+            error_message="boom",
+            error_type="ProcessError",
+        )
+    )
+    monkeypatch.setattr("repoforge.evaluation.verify_repository", lambda **kwargs: None)
+    report = asyncio.run(evaluate_task(repository, _task(), adapter=adapter))
+    assert report.task_correctness_status is TaskCorrectnessStatus.NOT_VERIFIED_AGENT_FAILED
+    assert "Agent execution did not succeed" in report.human_review_note
+
+
+def test_markdown_stdout_prefers_codex_message_and_bounds_raw_output_while_json_keeps_full(
+    tmp_path,
+):
+    long_raw = "RAW_LOG " * 300
+    jsonl_stdout = (
+        json.dumps({"type": "thread.started", "thread_id": "t1"})
+        + "\n"
+        + json.dumps(
+            {
+                "type": "item.completed",
+                "item": {
+                    "type": "agent_message",
+                    "text": (
+                        "Updated [src/orders.py](/C:/Users/me/AppData/Local/Temp/"
+                        "repoforge_agent_xyz/workspace/src/orders.py) cleanly."
+                    ),
+                },
+            }
+        )
+        + "\n"
+    )
+    report = AgentEvaluationReport(
+        evaluation_id="evaluation-msg",
+        run_id="run-msg",
+        timestamp_utc="2026-01-01T00:00:00+00:00",
+        repository_identifier="repo",
+        baseline_commit="abc123",
+        task_id="RF-EVAL-001",
+        task_title="Validate application payloads",
+        changed_files=["src/orders.py"],
+        agent_result=AgentResult(
+            status=AgentExecutionStatus.SUCCEEDED,
+            stdout=jsonl_stdout,
+        ),
+        verification_status=VerificationStatus.REQUIRES_HUMAN_REVIEW,
+        overall_status=EvaluationStatus.REQUIRES_HUMAN_REVIEW,
+        task_correctness_status=TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_SKIPPED,
+    )
+    files = export_evaluation_reports(report, tmp_path / "msg_reports")
+    json_data = json.loads(Path(files["json"]).read_text(encoding="utf-8"))
+    md_text = Path(files["markdown"]).read_text(encoding="utf-8")
+
+    assert json_data["agent_result"]["stdout"] == jsonl_stdout
+    assert "Updated [src/orders.py](src/orders.py) cleanly." in md_text
+    assert "repoforge_agent_xyz" not in md_text
+
+    # Also verify non-JSON lengthy stdout is bounded in Markdown but full in JSON
+    long_report = report.model_copy(
+        update={
+            "agent_result": AgentResult(
+                status=AgentExecutionStatus.SUCCEEDED,
+                stdout=long_raw,
+            )
+        }
+    )
+    long_files = export_evaluation_reports(long_report, tmp_path / "long_reports")
+    long_json = json.loads(Path(long_files["json"]).read_text(encoding="utf-8"))
+    long_md = Path(long_files["markdown"]).read_text(encoding="utf-8")
+    assert long_json["agent_result"]["stdout"] == long_raw
+    assert "truncated for Markdown readability" in long_md
