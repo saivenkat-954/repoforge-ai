@@ -231,3 +231,49 @@ def test_generated_tasks_with_distinct_symbols_pass_validation(tmp_path):
     assert result["generated_count"] == 2
     assert result["verified_count"] == 2
     assert result["rejected_count"] == 0
+
+
+def test_category_balancing_and_no_fabricated_categories(tmp_path):
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "service.py").write_text(
+        "def process_items(request, a, b, c, d, e, f):\n"
+        "    # TODO: handle edge case\n"
+        "    for x in request.items:\n"
+        "        for y in x:\n"
+        "            pass\n"
+        "    return open(request.filename).read()\n",
+        encoding="utf-8",
+    )
+
+    context = {
+        "repository": "balanced-repo",
+        "repository_path": str(tmp_path),
+        "candidate_files": [
+            {
+                "path": "src/service.py",
+                "repository_path": str(tmp_path),
+                "functions": ["process_items"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "process_items",
+                        "line": 1,
+                        "end_line": 6,
+                        "parameters": ["request", "a", "b", "c", "d", "e", "f"],
+                        "decorators": [],
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": (src_dir / "service.py").read_text(encoding="utf-8"),
+            }
+        ],
+        "test_files": [],
+        "test_file_details": [],
+    }
+
+    result = generate_tasks(context, count=4)
+    categories = [task["category"] for task in result["tasks"]]
+    # Evidence exists for bug_fix, refactoring, security, performance — never api/feature.
+    assert len(set(categories)) == 4
+    assert set(categories) == {"bug_fix", "refactoring", "security", "performance"}

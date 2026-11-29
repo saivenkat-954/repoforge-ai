@@ -102,3 +102,37 @@ def test_export_report_creates_both_files(tmp_path):
     assert markdown_file.exists()
     assert json_file.name == "tasks.json"
     assert markdown_file.name == "report.md"
+
+
+def test_export_markdown_includes_rejected_tasks_and_unsupported_warnings(tmp_path):
+    report = sample_report()
+    report["pipeline_status"] = "completed_with_warnings"
+    report["context_summary"]["unsupported_analysis"] = [
+        {"path": "broken.js", "language": "JavaScript", "reason": "Unbalanced braces detected."}
+    ]
+    report["generation"]["rejected_count"] = 1
+    report["generation"]["verification_success_rate"] = 50.0
+    report["generation"]["rejected_tasks"] = [
+        {
+            "task_id": "RF-BAD001",
+            "title": "Duplicate refactor task",
+            "errors": ["Task is a duplicate or near-duplicate of an earlier accepted task"],
+            "duplicate_of": {"task_id": "RF-BAD001", "similar_to": "TASK-001", "similarity": 0.91},
+        }
+    ]
+    report["generation"]["validation"] = {
+        "passed": 1,
+        "duplicate_pairs": [
+            {"task_id": "RF-BAD001", "similar_to": "TASK-001", "similarity": 0.91}
+        ],
+    }
+
+    output_file = export_markdown(report, tmp_path)
+    content = output_file.read_text(encoding="utf-8")
+
+    assert "## Rejected Tasks" in content
+    assert "RF-BAD001" in content
+    assert "Duplicate of: `TASK-001` (similarity: 0.91)" in content
+    assert "## Analysis Limitations & Warnings" in content
+    assert "broken.js" in content
+    assert "Verification success rate: 50.0%" in content

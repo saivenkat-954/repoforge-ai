@@ -89,8 +89,13 @@ def export_markdown(
         f"- Generated tasks: {generation.get('generated_count', 0)}",
         f"- Verified tasks: {generation.get('verified_count', 0)}",
         f"- Rejected tasks: {generation.get('rejected_count', 0)}",
-        f"- Average quality score: {generation.get('average_quality_score', 0)}",
+        f"- Verification success rate: {generation.get('verification_success_rate', 0.0)}%",
+        f"- Average quality score (verified tasks): {generation.get('average_quality_score', 0)}",
+        f"- Average quality score (all generated): {generation.get('all_generated_average_quality_score', generation.get('average_quality_score', 0))}",
         f"- Quality grade: {generation.get('quality_grade', 'unrated')}",
+        f"- Semantic diversity score: {generation.get('diversity', {}).get('score', 0.0)}",
+        f"- Grade distribution: {', '.join(f'{k}: {v}' for k, v in generation.get('grade_distribution', {}).items()) or 'None'}",
+        f"- Category distribution: {', '.join(f'{k}: {v}' for k, v in generation.get('category_distribution', {}).items()) or 'None'}",
         "",
         "## Generated Tasks",
         "",
@@ -155,6 +160,31 @@ def export_markdown(
     lines.append(
         f"- Validation passed: {validation.get('passed', 'N/A')}"
     )
+
+    rejected_tasks = generation.get("rejected_tasks", [])
+    duplicate_pairs = validation.get("duplicate_pairs", [])
+    if rejected_tasks or duplicate_pairs:
+        lines.extend(["", "## Rejected Tasks", ""])
+        for rejected in rejected_tasks:
+            tid = rejected.get("task_id") or "Unknown"
+            title = rejected.get("title")
+            header = f"- **{tid}**" + (f" ({title})" if title else "")
+            lines.append(header)
+            for err in rejected.get("errors", []):
+                lines.append(f"  - Error: {err}")
+            dup = rejected.get("duplicate_of")
+            if isinstance(dup, dict):
+                lines.append(
+                    f"  - Duplicate of: `{dup.get('similar_to')}` (similarity: {dup.get('similarity')})"
+                )
+        for pair in duplicate_pairs:
+            if not any(
+                r.get("task_id") == pair.get("task_id")
+                for r in rejected_tasks
+            ):
+                lines.append(
+                    f"- Duplicate pair: `{pair.get('task_id')}` similar to `{pair.get('similar_to')}` (similarity: {pair.get('similarity')})"
+                )
 
     unsupported = context.get("unsupported_analysis", [])
     if unsupported:

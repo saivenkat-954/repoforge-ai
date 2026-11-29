@@ -255,9 +255,9 @@ def _order_diverse_opportunities(
 ) -> list[dict[str, Any]]:
     remaining = [dict(item) for item in opportunities]
     ordered = []
-    selected_categories = set()
-    selected_files = set()
-    selected_symbols = set()
+    category_counts: dict[str, int] = {}
+    file_counts: dict[str, int] = {}
+    symbol_counts: dict[tuple[str, str], int] = {}
 
     while remaining:
         best_index = 0
@@ -267,7 +267,7 @@ def _order_diverse_opportunities(
             candidate = opportunity.get("candidate", {})
             template = opportunity.get("template", {})
             finding = opportunity.get("finding") or {}
-            category = template.get("category")
+            category = str(template.get("category") or "")
             file_path = str(candidate.get("path", ""))
             target_symbol = finding.get("target_symbol")
             symbol_key = (file_path, str(target_symbol)) if target_symbol else None
@@ -279,13 +279,16 @@ def _order_diverse_opportunities(
                 confidence = 0.0
             confidence = min(max(confidence, 0.0), 1.0)
 
+            cat_seen = category_counts.get(category, 0)
+            file_seen = file_counts.get(file_path, 0) if file_path else 0
+            sym_seen = symbol_counts.get(symbol_key, 0) if symbol_key else 0
+
             score = confidence * 0.5
-            if category not in selected_categories:
-                score += 1.0
-            if file_path and file_path not in selected_files:
-                score += 0.35
-            if symbol_key and symbol_key not in selected_symbols:
-                score += 0.2
+            score += 1.2 if cat_seen == 0 else -0.55 * cat_seen
+            if file_path:
+                score += 0.45 if file_seen == 0 else -0.25 * file_seen
+            if symbol_key:
+                score += 0.35 if sym_seen == 0 else -0.50 * sym_seen
 
             if score > best_score:
                 best_score = score
@@ -295,16 +298,17 @@ def _order_diverse_opportunities(
         candidate = selected.get("candidate", {})
         template = selected.get("template", {})
         finding = selected.get("finding") or {}
-        category = template.get("category")
+        category = str(template.get("category") or "")
         file_path = str(candidate.get("path", ""))
         target_symbol = finding.get("target_symbol")
 
         if category:
-            selected_categories.add(category)
+            category_counts[category] = category_counts.get(category, 0) + 1
         if file_path:
-            selected_files.add(file_path)
+            file_counts[file_path] = file_counts.get(file_path, 0) + 1
         if target_symbol:
-            selected_symbols.add((file_path, str(target_symbol)))
+            sym_key = (file_path, str(target_symbol))
+            symbol_counts[sym_key] = symbol_counts.get(sym_key, 0) + 1
 
         ordered.append(selected)
 
@@ -363,17 +367,17 @@ def _build_evidence_task_content(
             "behavior; do not invent undocumented product requirements."
         )
         requirements = [
-            f"Inspect the implementation and documented contract of {target_label}.",
-            "Define one additional behavior with explicit inputs, outputs, and edge cases before coding.",
-            "Add focused tests for the new behavior and preserve existing supported behavior.",
+            f"Inspect the implementation and documented contract of {target_label} in `{file_name}`.",
+            f"Define one additional behavior for {target_label} with explicit inputs, outputs, and edge cases before coding.",
+            f"Add focused tests for {target_label} and preserve existing supported behavior in `{file_name}`.",
         ]
         criteria = [
-            "The added behavior has an explicit and documented input/output contract.",
-            "Automated tests verify the new behavior, its relevant edge cases, and existing behavior.",
+            f"The added behavior in {target_label} produces documented outputs for valid inputs.",
+            f"Automated tests for `{file_name}` verify the new behavior in {target_label} and preserve existing behavior.",
         ]
         scenarios = [
-            "Test the new behavior with representative valid input and verify the observable result.",
-            "Test at least one boundary or invalid input and run the existing related tests.",
+            f"Invoke {target_label} in `{file_name}` with representative valid input and assert the expected return value.",
+            f"Invoke {target_label} with boundary or invalid input and run existing `{file_name}` tests.",
         ]
     elif category == "bug_fix":
         if "incomplete" in evidence_key or "marker" in evidence_key or "todo" in evidence_key:
@@ -401,17 +405,17 @@ def _build_evidence_task_content(
                 "for valid inputs."
             )
         requirements = [
-            "Trace the affected code path through its callers and existing tests.",
-            "Define the expected behavior for the identified incomplete or failing path.",
-            "Add a regression test that fails before the fix and passes after it.",
+            f"Trace {target_label} in `{file_name}` through its callers and existing tests.",
+            f"Define the expected behavior for the identified incomplete or failing path in {target_label}.",
+            f"Add a regression test for `{file_name}` that fails before the fix and passes after it.",
         ]
         criteria = [
-            "The identified code path produces the expected result for the reproduced case.",
-            "A regression test covers the case, and related existing tests continue to pass.",
+            f"{target_label} in `{file_name}` returns the expected result or raises the documented error for the reproduced case.",
+            f"A regression test covers {target_label}, and existing `{file_name}` behavior is preserved.",
         ]
         scenarios = [
-            "Reproduce the identified incomplete or failing path and verify the corrected result.",
-            "Run valid-input and related regression tests to check for unintended changes.",
+            f"Reproduce the incomplete or failing path in {target_label} and assert the corrected outcome.",
+            f"Run valid-input and related regression tests for `{file_name}` to confirm no regressions.",
         ]
     elif category == "refactoring":
         title = (
@@ -450,17 +454,17 @@ def _build_evidence_task_content(
             "for validation, status codes, response structure, and error handling."
         )
         requirements = [
-            f"Inspect the route registration and current request/response behavior for {target_label}.",
-            "Define required, optional, malformed, and boundary request fields.",
-            "Add route-level tests for successful and unsuccessful requests.",
+            f"Inspect the route registration and current request/response behavior for {target_label} in `{file_name}`.",
+            f"Define required, optional, malformed, and boundary request fields for {target_label}.",
+            f"Add route-level tests for {target_label} covering successful and unsuccessful requests.",
         ]
         criteria = [
-            "Valid requests return the expected status and response structure.",
-            "Missing or malformed request data produces a consistent client error without an unhandled exception.",
+            f"Valid requests to {target_label} return the expected status code and response structure.",
+            f"Missing or malformed request data to {target_label} raises or returns a consistent client error.",
         ]
         scenarios = [
-            "Send a valid request and verify its status code and response body.",
-            "Send requests with missing and malformed fields and verify the documented error behavior.",
+            f"Send a valid request to {target_label} in `{file_name}` and assert its status code and response body.",
+            f"Send requests with missing and malformed fields to {target_label} and assert the error response.",
         ]
     elif category == "security":
         if "sensitive" in evidence_key or "operation" in evidence_key:
@@ -845,21 +849,45 @@ def generate_tasks(
 
         validation_status = "completed"
 
-        verified_tasks = [
-            result["validated_task"]
-            for result in validation["results"]
-            if result["passed"]
-        ]
+        generated_by_id = {
+            task["task_id"]: task
+            for task in generated
+        }
+        duplicate_by_id = {
+            pair["task_id"]: pair
+            for pair in validation.get("duplicate_pairs", [])
+        }
 
-        rejected_tasks = [
-            {
-                "task_id": result["task_id"],
+        verified_tasks = []
+        for result in validation["results"]:
+            if not result["passed"]:
+                continue
+            v_task = dict(result["validated_task"])
+            source_task = generated_by_id.get(v_task.get("task_id"), {})
+            if "category" in source_task:
+                v_task["category"] = source_task["category"]
+            if "difficulty_assessment" in source_task:
+                v_task["difficulty_assessment"] = source_task["difficulty_assessment"]
+            if "evidence" in source_task:
+                v_task["evidence"] = source_task["evidence"]
+            verified_tasks.append(v_task)
+
+        rejected_tasks = []
+        for result in validation["results"]:
+            if result["passed"]:
+                continue
+            tid = result["task_id"]
+            source_task = generated_by_id.get(tid, {})
+            rejected_entry = {
+                "task_id": tid,
+                "title": source_task.get("title"),
+                "category": source_task.get("category"),
                 "errors": result["errors"],
                 "warnings": result["warnings"],
             }
-            for result in validation["results"]
-            if not result["passed"]
-        ]
+            if tid in duplicate_by_id:
+                rejected_entry["duplicate_of"] = duplicate_by_id[tid]
+            rejected_tasks.append(rejected_entry)
 
     else:
         validation = {
@@ -885,6 +913,21 @@ def generate_tasks(
         repository_context=dict(repository_context),
     )
 
+    if validation_status == "completed":
+        verified_quality_report = score_tasks(
+            tasks=verified_tasks,
+            repository_context=dict(repository_context),
+        )
+        primary_quality_report = verified_quality_report
+        verification_success_rate = validation.get("success_rate", 0.0)
+    else:
+        verified_quality_report = score_tasks(
+            tasks=[],
+            repository_context=dict(repository_context),
+        )
+        primary_quality_report = quality_report
+        verification_success_rate = 0.0
+
     quality_by_id = {
         result["task_id"]: result
         for result in quality_report["results"]
@@ -898,8 +941,12 @@ def generate_tasks(
             task["quality_grade"] = quality["grade"]
             task["quality_recommendations"] = quality["recommendations"]
 
+    verified_by_id = {
+        result["task_id"]: result
+        for result in verified_quality_report["results"]
+    }
     for task in verified_tasks:
-        quality = quality_by_id.get(task.get("task_id"))
+        quality = verified_by_id.get(task.get("task_id")) or quality_by_id.get(task.get("task_id"))
 
         if quality:
             task["quality_score"] = quality["overall_score"]
@@ -931,14 +978,23 @@ def generate_tasks(
 
         "validation_status": validation_status,
         "validation": validation,
+        "verification_success_rate": verification_success_rate,
         "verified_count": len(verified_tasks),
         "verified_tasks": verified_tasks,
         "rejected_count": len(rejected_tasks),
         "rejected_tasks": rejected_tasks,
 
         "quality_report": quality_report,
-        "average_quality_score": quality_report["average_score"],
-        "quality_grade": quality_report["grade"],
+        "verified_quality_report": verified_quality_report,
+        "all_generated_average_quality_score": quality_report["average_score"],
+        "average_quality_score": primary_quality_report["average_score"],
+        "quality_grade": primary_quality_report["grade"],
+        "grade_distribution": primary_quality_report.get("grade_distribution", {}),
+        "category_distribution": (
+            verified_quality_report.get("category_distribution", {})
+            if validation_status == "completed"
+            else diversity.get("category_distribution", {})
+        ),
         "task_quality_scores": quality_report["results"],
         "recommendations": recommendations,
     }

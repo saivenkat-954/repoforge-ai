@@ -98,12 +98,28 @@ def run_pipeline(
             "generated_tasks": generated_count,
             "verified_tasks": verified_count,
             "rejected_tasks": rejected_count,
+            "verification_success_rate": generation_report.get(
+                "verification_success_rate", 0.0
+            ),
             "validation_status": validation_status,
             "average_quality_score": generation_report.get(
                 "average_quality_score"
             ),
+            "all_generated_average_quality_score": generation_report.get(
+                "all_generated_average_quality_score"
+            ),
             "quality_grade": generation_report.get(
                 "quality_grade"
             ),
+            "grade_distribution": generation_report.get(
+                "grade_distribution", {}
+            ),
+            "category_distribution": generation_report.get(
+                "category_distribution", {}
+            ),
+            "diversity_score": generation_report.get("diversity", {}).get(
+                "score", 0.0
+            ),
+            "unsupported_analysis_count": len(unsupported_analysis),
         },
     }

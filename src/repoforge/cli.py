@@ -33,7 +33,10 @@ def generate_command(args):
         print("[3/4] Generating and validating tasks")
 
         generation = result["generation"]
+        context = result.get("context_summary", {})
+        languages = ", ".join(context.get("languages", [])) or "None detected"
 
+        print(f"      Languages: {languages}")
         print(f"      Generated: {generation['generated_count']}")
         print(f"      Verified:  {generation['verified_count']}")
         print(f"      Rejected:  {generation['rejected_count']}")
@@ -45,10 +48,36 @@ def generate_command(args):
             output_directory=output_directory,
         )
 
+        diversity_score = generation.get("diversity", {}).get("score", 0.0)
+        cat_dist = generation.get("category_distribution", {})
+        cat_text = ", ".join(f"{k}={v}" for k, v in cat_dist.items()) or "none"
+
         print("\n========== RESULTS ==========")
-        print(f"Pipeline status: {result['pipeline_status']}")
-        print(f"Quality grade:   {generation['quality_grade']}")
-        print(f"Average score:   {generation['average_quality_score']}")
+        print(f"Repository:        {repository}")
+        print(f"Languages:         {languages}")
+        print(f"Pipeline status:   {result['pipeline_status']}")
+        print(f"Success rate:      {generation.get('verification_success_rate', 0.0)}%")
+        print(f"Quality grade:     {generation['quality_grade']}")
+        print(f"Verified avg score:{generation['average_quality_score']}")
+        print(f"Diversity score:   {diversity_score}")
+        print(f"Categories:        {cat_text}")
+
+        rejected_tasks = generation.get("rejected_tasks", [])
+        if rejected_tasks:
+            print("\n========== REJECTED TASKS ==========")
+            for rej in rejected_tasks:
+                tid = rej.get("task_id") or "Unknown"
+                errs = "; ".join(rej.get("errors", []))
+                print(f"- {tid}: {errs}")
+
+        unsupported = context.get("unsupported_analysis", [])
+        if unsupported:
+            print("\n========== ANALYSIS WARNINGS ==========")
+            for item in unsupported:
+                print(
+                    f"- {item.get('path', 'unknown')} "
+                    f"({item.get('language', 'Unknown')}): {item.get('reason', '')}"
+                )
 
         print("\n========== OUTPUT FILES ==========")
         for file_type, file_path in files.items():

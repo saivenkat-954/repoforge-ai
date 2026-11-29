@@ -187,3 +187,38 @@ def test_non_observable_acceptance_criteria_reduce_score(
         "observable" in recommendation.lower()
         for recommendation in result["recommendations"]
     )
+
+
+def test_vague_boilerplate_task_receives_lower_score(sample_task, repository_context):
+    specific_score = score_task(sample_task, repository_context)["overall_score"]
+
+    vague_task = {
+        **sample_task,
+        "task_id": "TASK-VAGUE",
+        "title": "Improve existing functionality",
+        "description": (
+            "Implement a meaningful extension to existing functionality "
+            "and handle various things better without unintended behavior."
+        ),
+        "requirements": [
+            "Make it better for representative input.",
+            "Make it better for representative input.",
+        ],
+    }
+    vague_result = score_task(vague_task, repository_context)
+    assert vague_result["overall_score"] < specific_score
+    assert any(
+        "boilerplate" in rec.lower() or "duplicate" in rec.lower() or "vague" in rec.lower()
+        for rec in vague_result["recommendations"]
+    )
+
+
+def test_batch_scoring_penalizes_near_duplicate_tasks(sample_task, repository_context):
+    duplicate_task = {
+        **sample_task,
+        "task_id": "TASK-DUP",
+    }
+    report = score_tasks([sample_task, duplicate_task], repository_context)
+    assert report["results"][1]["overall_score"] < report["results"][0]["overall_score"]
+    assert report["results"][1].get("semantic_originality_penalty") == 15.0
+    assert "category_distribution" in report

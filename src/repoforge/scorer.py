@@ -1,12 +1,15 @@
-import re
 """Quality scoring for generated RepoForge coding tasks."""
 
+import re
 from collections import Counter
 from statistics import mean
 from typing import Any, Iterable
 
 from repoforge.task_generation.difficulty import assess_difficulty
-from repoforge.task_generation.diversity import categorize_task
+from repoforge.task_generation.diversity import (
+    calculate_task_similarity,
+    categorize_task,
+)
 
 
 WEIGHTS = {
@@ -22,6 +25,15 @@ VAGUE_TERMS = {
     "good", "proper", "better", "appropriate", "improve",
     "handle", "various", "etc", "some", "efficient",
 }
+
+BOILERPLATE_PHRASES = (
+    "meaningful extension",
+    "existing functionality",
+    "unintended behavior",
+    "make it better",
+    "improve functionality",
+    "representative input",
+)
 
 GRADES = [
     (90, "excellent"),
@@ -107,6 +119,35 @@ def _score_clarity(task: dict) -> tuple[int, list[str]]:
         feedback.append(
             "Replace vague wording: " + ", ".join(vague_found)
         )
+
+    boilerplate_found = [
+        phrase for phrase in BOILERPLATE_PHRASES
+        if phrase in combined
+    ]
+    if boilerplate_found:
+        score -= min(15, len(boilerplate_found) * 5)
+        feedback.append(
+            "Replace generic boilerplate with repository-specific details."
+        )
+
+    normalized_reqs = [
+        _text(item).strip().lower()
+        for item in requirements
+        if _text(item).strip()
+    ]
+    if len(normalized_reqs) != len(set(normalized_reqs)):
+        score -= 10
+        feedback.append("Remove duplicate implementation requirements.")
+
+    has_symbol_or_file_ref = bool(
+        re.search(
+            r"`[^`]+`|\b[\w./-]+\.(?:py|js|jsx|ts|tsx|go|java|c|cpp|cc|cxx|hpp)\b",
+            f"{title} {description} " + " ".join(_text(r) for r in requirements),
+        )
+    )
+    if not has_symbol_or_file_ref and not _items(task, "relevant_files"):
+        score -= 10
+        feedback.append("Reference specific repository files or symbols.")
 
     return max(0, score), feedback
 
@@ -214,7 +255,7 @@ def _score_acceptance_criteria(task: dict) -> tuple[int, list[str]]:
             score -= 25
 
         if any(
-            term in description.lower().split()
+            re.search(rf"\b{re.escape(term)}\b", description.lower())
             for term in VAGUE_TERMS
         ):
             score -= 20
@@ -227,6 +268,10 @@ def _score_acceptance_criteria(task: dict) -> tuple[int, list[str]]:
 
     result = round(mean(scores))
 
+    if len(criteria) < 2:
+        result = max(0, result - 20)
+        feedback.append("Add at least two acceptance criteria.")
+
     if result < 80:
         feedback.append(
             "Make acceptance criteria measurable and independently verifiable."
@@ -237,9 +282,6 @@ def _score_acceptance_criteria(task: dict) -> tuple[int, list[str]]:
             "Describe observable outcomes, such as expected return values, "
             "errors, state changes, or system behavior."
         )
-
-    if len(criteria) < 2:
-        feedback.append("Add at least two acceptance criteria.")
 
     return result, feedback
 
@@ -392,6 +434,7 @@ def score_tasks(
             "average_score": 0.0,
             "grade": "unrated",
             "grade_distribution": {},
+            "category_distribution": {},
             "dimension_averages": {},
             "results": [],
         }
@@ -404,6 +447,23 @@ def score_tasks(
         for task in task_list
     ]
 
+    # Penalize semantic repetition across tasks in the same batch.
+    for index, task in enumerate(task_list):
+        if index == 0:
+            continue
+        max_sim = max(
+            calculate_task_similarity(task, prev)
+            for prev in task_list[:index]
+        )
+        if max_sim >= 0.80:
+            penalized = max(0.0, round(results[index]["overall_score"] - 15.0, 2))
+            results[index]["overall_score"] = penalized
+            results[index]["grade"] = _grade(penalized)
+            results[index]["semantic_originality_penalty"] = 15.0
+            rec = "Differentiate task scope and acceptance criteria from similar tasks in the batch."
+            if rec not in results[index]["recommendations"]:
+                results[index]["recommendations"].append(rec)
+
     average_score = round(
         mean(result["overall_score"] for result in results),
         2,
@@ -411,6 +471,15 @@ def score_tasks(
 
     grade_distribution = dict(
         Counter(result["grade"] for result in results)
+    )
+
+    category_distribution = dict(
+        Counter(
+            task.get("category") or categorize_task(task)
+            if isinstance(task, dict)
+            else categorize_task(_to_dict(task))
+            for task in task_list
+        )
     )
 
     dimension_names = results[0]["dimensions"].keys()
@@ -431,6 +500,7 @@ def score_tasks(
         "average_score": average_score,
         "grade": _grade(average_score),
         "grade_distribution": grade_distribution,
+        "category_distribution": category_distribution,
         "dimension_averages": dimension_averages,
         "results": results,
     }
