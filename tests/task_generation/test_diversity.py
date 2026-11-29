@@ -107,7 +107,7 @@ def test_find_similar_tasks_uses_full_content_when_structured():
         "acceptance_criteria": shared_criteria,
         "test_scenarios": shared_scenarios,
     }
-    second = {
+    distinct_target = {
         "task_id": "RF-22222222",
         "title": "Refactor _score_relevance in scorer.py",
         "description": (
@@ -119,8 +119,22 @@ def test_find_similar_tasks_uses_full_content_when_structured():
         "acceptance_criteria": shared_criteria,
         "test_scenarios": shared_scenarios,
     }
+    genuine_duplicate = {
+        "task_id": "RF-33333333",
+        "title": "Refactor _get_source_evidence in evidence_detector.py",
+        "description": (
+            "Refactor `_get_source_evidence`, which the analyzer identified as structurally "
+            "complex. Separate cohesive responsibilities and avoid behavior changes."
+        ),
+        "relevant_files": ["src/repoforge/task_generation/evidence_detector.py"],
+        "requirements": shared_requirements,
+        "acceptance_criteria": shared_criteria,
+        "test_scenarios": shared_scenarios,
+    }
 
-    matches = find_similar_tasks(second, [first], threshold=0.82)
+    assert find_similar_tasks(distinct_target, [first], threshold=0.82) == []
+
+    matches = find_similar_tasks(genuine_duplicate, [first], threshold=0.82)
     assert len(matches) == 1
     assert matches[0]["task_id"] == "RF-11111111"
     assert matches[0]["similarity"] >= 0.82
