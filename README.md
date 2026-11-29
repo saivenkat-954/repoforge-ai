@@ -114,6 +114,30 @@ python -m ruff format --check .
 python -m mypy src/repoforge
 ```
 
+## Benchmarking & Demo
+
+RepoForge AI includes an offline, deterministic benchmark suite across all seven supported languages (`benchmarks/fixtures/`):
+
+```powershell
+python -m repoforge.cli benchmark --suite all --repetitions 3 --count 4
+python -m repoforge.cli benchmark --repo benchmarks/fixtures/python_service --count 4
+```
+
+This exports `benchmark_results.json`, `benchmark_summary.csv`, `benchmark_report.md`, and `evaluation_rubric.md` to `benchmarks/results/`.
+
+**Measured Suite Summary (`bench-76172521`, 6 fixtures, 3 repetitions):**
+- Languages covered: `C, C++, Go, Java, JavaScript, Python, TypeScript`
+- Tasks generated / verified / rejected: `15 / 15 / 0` (`100.0%` verification success rate)
+- Mean verified quality score: `97.33`
+- Mean semantic diversity score: `55.84`
+- Unsupported analysis warnings: `1` (`polyglot_mixed/broken.js`)
+
+For full details, see:
+- [docs/BENCHMARKING.md](docs/BENCHMARKING.md)
+- [docs/EVALUATION_METHODOLOGY.md](docs/EVALUATION_METHODOLOGY.md)
+- [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
+- [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md)
+
 ## Limitations
 
 - Non-Python structural analysis uses regex and brace-matching heuristics rather than a full compiler AST; complex preprocessor macros, C++ templates, or dynamic module patterns may not be extracted.

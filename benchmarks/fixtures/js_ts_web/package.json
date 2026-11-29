@@ -1,0 +1,8 @@
+{
+  "name": "js-ts-web-fixture",
+  "version": "1.0.0",
+  "dependencies": {
+    "express": "^4.18.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,7 @@
+fixture_id,repository_name,pipeline_status,languages_detected,frameworks_detected,files_scanned,source_files_detected,test_files_detected,requested_task_count,generated_task_count,verified_task_count,rejected_task_count,verification_success_rate,verified_average_quality_score,overall_quality_grade,semantic_diversity_score,unsupported_warnings_count,total_duration_seconds,tasks_per_second
+c_cpp_engine,c_cpp_engine,completed_with_warnings,C; C++,,4,3,1,4,2,2,0,100.0,96.4,excellent,46.67,0,0.017984,111.21
+go_api,go_api,completed_with_warnings,Go,Gin,3,2,1,4,2,2,0,100.0,98.2,excellent,46.67,0,0.009367,213.52
+java_backend,java_backend,completed_with_warnings,Java,Spring Boot,3,2,1,4,2,2,0,100.0,98.2,excellent,46.67,0,0.01281,156.13
+js_ts_web,js_ts_web,completed_with_warnings,TypeScript; JavaScript,Express.js,5,3,1,4,3,3,0,100.0,97.6,excellent,65.0,0,0.022185,135.23
+polyglot_mixed,polyglot_mixed,completed_with_warnings,JavaScript; TypeScript; Python,,4,3,0,4,3,3,0,100.0,96.4,excellent,65.0,1,0.020792,144.29
+python_service,python_service,completed_with_warnings,Python,FastAPI; Pytest,3,2,1,4,3,3,0,100.0,97.18,excellent,65.0,0,0.023286,128.83
