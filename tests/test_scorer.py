@@ -1,0 +1,152 @@
+
+import pytest
+
+from repoforge.scorer import score_task, score_tasks
+
+
+@pytest.fixture
+def sample_task():
+    return {
+        "task_id": "TASK-001",
+        "title": "Add input validation to the user registration endpoint",
+        "description": (
+            "Implement validation for user registration input. "
+            "Reject invalid email addresses and passwords that do not "
+            "meet the required security policy. Return clear error messages."
+        ),
+        "difficulty": "medium",
+        "relevant_files": ["src/auth/register.py"],
+        "requirements": [
+            "Validate the email address before creating a user.",
+            "Reject passwords shorter than the configured minimum length.",
+            "Return appropriate validation errors for invalid input.",
+        ],
+        "acceptance_criteria": [
+            {
+                "description": (
+                    "Invalid email addresses must return a validation error "
+                    "without creating a user account."
+                )
+            },
+            {
+                "description": (
+                    "Valid registration input must create a user successfully."
+                )
+            },
+        ],
+        "test_scenarios": [
+            "Submit a registration request with an invalid email address.",
+            "Submit a registration request with a valid email and password.",
+            "Submit a registration request with a password below the minimum length.",
+        ],
+    }
+
+
+@pytest.fixture
+def repository_context():
+    return {
+        "candidate_files": [
+            {"path": "src/auth/register.py"},
+            {"path": "src/auth/models.py"},
+        ],
+        "test_files": [
+            {"path": "tests/test_register.py"},
+        ],
+    }
+
+
+def test_score_task_returns_expected_structure(
+    sample_task, repository_context
+):
+    result = score_task(sample_task, repository_context)
+
+    assert result["task_id"] == "TASK-001"
+    assert 0 <= result["overall_score"] <= 100
+    assert result["grade"] in {
+        "excellent",
+        "good",
+        "fair",
+        "needs_improvement",
+        "poor",
+    }
+    assert "recommendations" in result
+
+
+def test_all_scoring_dimensions_are_present(
+    sample_task, repository_context
+):
+    result = score_task(sample_task, repository_context)
+
+    expected = {
+        "instruction_clarity",
+        "repository_relevance",
+        "acceptance_criteria",
+        "testability",
+        "difficulty_calibration",
+        "task_completeness",
+    }
+
+    assert set(result["dimensions"]) == expected
+
+
+def test_scoring_weights_total_100(
+    sample_task, repository_context
+):
+    result = score_task(sample_task, repository_context)
+
+    total_weight = sum(
+        dimension["weight"]
+        for dimension in result["dimensions"].values()
+    )
+
+    assert total_weight == 100
+
+
+def test_repository_relevance_uses_context(
+    sample_task, repository_context
+):
+    result = score_task(sample_task, repository_context)
+
+    assert (
+        result["dimensions"]["repository_relevance"]["score"] == 100
+    )
+
+
+def test_missing_repository_context_is_reported(sample_task):
+    result = score_task(sample_task)
+
+    assert (
+        result["dimensions"]["repository_relevance"]["score"] == 50
+    )
+    assert result["recommendations"]
+
+
+def test_batch_scoring(sample_task, repository_context):
+    second_task = {
+        **sample_task,
+        "task_id": "TASK-002",
+        "title": "Add password validation to user registration",
+    }
+
+    result = score_tasks(
+        [sample_task, second_task],
+        repository_context,
+    )
+
+    assert result["total_tasks"] == 2
+    assert 0 <= result["average_score"] <= 100
+    assert len(result["results"]) == 2
+    assert "dimension_averages" in result
+
+
+def test_empty_batch():
+    result = score_tasks([])
+
+    assert result["total_tasks"] == 0
+    assert result["average_score"] == 0
+    assert result["results"] == []
+
+
+def test_invalid_task_type_raises_error():
+    with pytest.raises(TypeError):
+        score_task("not a valid task")
