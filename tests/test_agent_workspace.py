@@ -281,3 +281,36 @@ def test_cleanup_raises_workspace_cleanup_error_on_unrecoverable_permission_erro
     finally:
         monkeypatch.undo()
         workspace.cleanup()
+
+
+@pytest.mark.parametrize(
+    ("args", "cwd"),
+    [
+        ([], None),
+        ("status", None),
+        (("status",), None),
+        (["status", 123], None),
+        (["status\x00"], None),
+        (["--version"], "not-a-path"),
+        (["--version"], Path("bad\x00dir")),
+    ],
+)
+def test_run_git_rejects_malformed_inputs_before_subprocess(
+    args, cwd, monkeypatch: pytest.MonkeyPatch
+):
+    import repoforge.agents.workspace as workspace_module
+    from repoforge.agents.workspace import WorkspaceError, _run_git
+
+    def unexpected_run(*run_args, **run_kwargs):
+        pytest.fail("subprocess.run must not be called for malformed _run_git inputs")
+
+    monkeypatch.setattr(workspace_module.subprocess, "run", unexpected_run)
+    with pytest.raises(WorkspaceError):
+        _run_git(args, cwd=cwd)
+
+
+def test_run_git_executes_valid_git_version():
+    from repoforge.agents.workspace import _run_git
+
+    output = _run_git(["--version"])
+    assert "git version" in output.lower()

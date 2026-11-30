@@ -74,6 +74,15 @@ def _git_environment(worktree: Path | None = None) -> dict[str, str]:
 
 
 def _run_git(args: list[str], *, cwd: Path | None = None) -> str:
+    if not isinstance(args, list) or not args:
+        raise WorkspaceError("Git arguments must be a non-empty list of strings.")
+    for arg in args:
+        if not isinstance(arg, str) or "\x00" in arg:
+            raise WorkspaceError(f"Invalid Git argument: {arg!r}")
+    if cwd is not None:
+        if not isinstance(cwd, Path) or "\x00" in str(cwd):
+            raise WorkspaceError(f"Invalid Git working directory: {cwd!r}")
+
     try:
         result = subprocess.run(
             ["git", *args],
