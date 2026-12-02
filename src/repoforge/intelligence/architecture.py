@@ -1,14 +1,15 @@
 from pathlib import Path
 
-IGNORED_DIRS = {
-    ".git",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "node_modules",
-    "dist",
-    "build",
-}
+from repoforge.intelligence.file_discovery import (
+    IGNORED_DIRS,
+    is_within_root,
+    iter_repository_files,
+)
+
+
+def _has_safe_dir(root: Path, name: str) -> bool:
+    candidate = root / name
+    return is_within_root(candidate, root) and candidate.is_dir()
 
 
 def analyze_architecture(repo_path: str) -> dict:
@@ -21,27 +22,22 @@ def analyze_architecture(repo_path: str) -> dict:
     directory_counts = {}
 
     for directory in sorted(root.iterdir()):
-        if not directory.is_dir():
+        if directory.name in IGNORED_DIRS:
             continue
 
-        if directory.name in IGNORED_DIRS:
+        if not is_within_root(directory, root) or not directory.is_dir():
             continue
 
         directories.append(directory.name)
 
-        file_count = sum(
-            1
-            for path in directory.rglob("*")
-            if path.is_file()
-            and not any(part in IGNORED_DIRS for part in path.relative_to(directory).parts)
-        )
+        file_count = sum(1 for _ in iter_repository_files(directory))
 
         directory_counts[directory.name] = file_count
 
     return {
         "root_directories": directories,
         "directory_file_counts": directory_counts,
-        "has_src": (root / "src").is_dir(),
-        "has_tests": (root / "tests").is_dir(),
-        "has_docs": (root / "docs").is_dir(),
+        "has_src": _has_safe_dir(root, "src"),
+        "has_tests": _has_safe_dir(root, "tests"),
+        "has_docs": _has_safe_dir(root, "docs"),
     }

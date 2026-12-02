@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "outputs\\harbor-click-tasks\\click-bytesiocopy-stats"
+    },
+    "trial_name": "click-bytesiocopy-stats__6PqmS3F",
+    "trials_dir": "outputs\\harbor-jobs-phase5-bytesio-nop\\2026-12-02__15-44-15",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "8f96b02a-87a4-48bf-948c-153d078a604c"
+}

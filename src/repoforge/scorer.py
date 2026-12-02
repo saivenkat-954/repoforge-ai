@@ -8,6 +8,7 @@ from typing import Any
 
 from repoforge.task_generation.difficulty import assess_difficulty
 from repoforge.task_generation.diversity import (
+    DEFAULT_SIMILARITY_THRESHOLD,
     calculate_task_similarity,
     categorize_task,
 )
@@ -407,7 +408,7 @@ def score_tasks(
         if index == 0:
             continue
         max_sim = max(calculate_task_similarity(task, prev) for prev in task_list[:index])
-        if max_sim >= 0.80:
+        if max_sim >= DEFAULT_SIMILARITY_THRESHOLD:
             penalized = max(0.0, round(results[index]["overall_score"] - 15.0, 2))
             results[index]["overall_score"] = penalized
             results[index]["grade"] = _grade(penalized)

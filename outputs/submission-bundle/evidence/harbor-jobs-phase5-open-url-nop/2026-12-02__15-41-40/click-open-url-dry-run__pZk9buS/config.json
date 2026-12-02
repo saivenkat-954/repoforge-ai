@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "outputs\\harbor-click-tasks\\click-open-url-dry-run"
+    },
+    "trial_name": "click-open-url-dry-run__pZk9buS",
+    "trials_dir": "outputs\\harbor-jobs-phase5-open-url-nop\\2026-12-02__15-41-40",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "735af916-cacb-4f45-b280-6a8a5691776f"
+}

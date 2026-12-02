@@ -1,0 +1,13 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-bytesio-nop",
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-bytesiocopy-stats"
+        }
+    ]
+}

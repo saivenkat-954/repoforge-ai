@@ -1,0 +1,9 @@
+{
+    "job_name": "2026-12-02__13-30-45",
+    "jobs_dir": "outputs\\harbor-jobs-phase4-oracle",
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-iter-params-dedupe"
+        }
+    ]
+}

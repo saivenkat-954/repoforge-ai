@@ -1,14 +1,34 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from pydantic import ValidationError
 
-from repoforge.task_generation.diversity import calculate_task_similarity
+from repoforge.intelligence.file_discovery import IGNORED_DIRS, is_ignored_dir, is_within_root
+from repoforge.task_generation.diversity import (
+    DEFAULT_SIMILARITY_THRESHOLD,
+    calculate_task_similarity,
+)
 from repoforge.task_generation.schemas import CodingTask
+
+_WINDOWS_RESERVED_NAMES = {
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    "conin$",
+    "conout$",
+    *(f"com{digit}" for digit in "123456789¹²³"),
+    *(f"lpt{digit}" for digit in "123456789¹²³"),
+}
+_WINDOWS_INVALID_PATH_CHARS = frozenset('<>:"|?*')
+_TARGET_SYMBOL_RE = re.compile(
+    r"Target\s+(?:function|class|interface|struct|symbol)\s*:\s*`([^`]+)`"
+)
 
 VAGUE_REQUIREMENTS = {
     "make it better",
@@ -31,7 +51,10 @@ def _to_dict(task: Any) -> dict[str, Any]:
     """Convert a task model or dictionary into a dictionary."""
 
     if isinstance(task, CodingTask):
-        return task.model_dump()
+        dumped = task.model_dump()
+        if not isinstance(dumped, dict):
+            raise TypeError("Expected dictionary from CodingTask.model_dump()")
+        return dumped
 
     if isinstance(task, dict):
         return task
@@ -58,11 +81,23 @@ def _validate_repository_path(
     return repository, []
 
 
+def _has_unsafe_windows_component(part: str) -> str | None:
+    """Return an error reason if a path component violates Windows filename rules."""
+    if part.endswith((" ", ".")) or any(
+        ord(char) < 32 or char in _WINDOWS_INVALID_PATH_CHARS for char in part
+    ):
+        return "Unsafe or invalid Windows path component in relevant file"
+    device_stem = part.split(".", 1)[0].rstrip(" .").casefold()
+    if device_stem in _WINDOWS_RESERVED_NAMES:
+        return "Reserved Windows device name in relevant file"
+    return None
+
+
 def _validate_relevant_files(
     relevant_files: Iterable[str],
     repository: Path,
 ) -> list[str]:
-    """Check that every referenced file exists inside the repository."""
+    """Check that every referenced file exists safely inside the repository."""
 
     errors: list[str] = []
 
@@ -71,24 +106,58 @@ def _validate_relevant_files(
             errors.append("Relevant file path cannot be empty")
             continue
 
-        normalized_path = raw_path.strip().replace("\\", "/")
+        stripped = raw_path.strip()
+        normalized_path = stripped.replace("\\", "/")
         posix_path = PurePosixPath(normalized_path)
-        windows_path = PureWindowsPath(raw_path.strip())
+        windows_path = PureWindowsPath(stripped)
 
         if (
             posix_path.is_absolute()
             or windows_path.is_absolute()
             or windows_path.drive
+            or not posix_path.parts
             or ".." in posix_path.parts
         ):
             errors.append(f"Unsafe relevant file path: {raw_path}")
             continue
 
+        if any(is_ignored_dir(part, IGNORED_DIRS) for part in posix_path.parts):
+            errors.append(f"Relevant file path references an ignored directory: {raw_path}")
+            continue
+
+        component_error: str | None = None
+        for part in posix_path.parts:
+            reason = _has_unsafe_windows_component(part)
+            if reason is not None:
+                component_error = f"{reason}: {raw_path}"
+                break
+        if component_error is not None:
+            errors.append(component_error)
+            continue
+
         try:
-            resolved_path = (repository / Path(*posix_path.parts)).resolve()
+            cursor = repository
+            symlink_or_escape = False
+            for part in posix_path.parts:
+                cursor = cursor / part
+                if not is_within_root(cursor, repository):
+                    errors.append(
+                        f"Relevant file resolves outside repository or uses symlink: {raw_path}"
+                    )
+                    symlink_or_escape = True
+                    break
+            if symlink_or_escape:
+                continue
+
+            resolved_path = cursor.resolve()
 
             if not resolved_path.is_relative_to(repository):
                 errors.append(f"Relevant file resolves outside repository: {raw_path}")
+                continue
+
+            resolved_rel = resolved_path.relative_to(repository)
+            if any(is_ignored_dir(part, IGNORED_DIRS) for part in resolved_rel.parts):
+                errors.append(f"Relevant file path references an ignored directory: {raw_path}")
                 continue
 
             if not resolved_path.exists():
@@ -151,9 +220,80 @@ def _similarity(
     return calculate_task_similarity(first, second)
 
 
+def _extract_known_symbols(repository_context: Mapping[str, Any]) -> set[str]:
+    """Collect normalized known symbol names from an optional repository context."""
+    symbols: set[str] = set()
+
+    def _add_symbol(name: Any) -> None:
+        if isinstance(name, str) and name.strip():
+            cleaned = name.strip().casefold()
+            symbols.add(cleaned)
+            if "." in cleaned:
+                symbols.add(cleaned.rsplit(".", 1)[-1])
+
+    for sym in repository_context.get("known_symbols") or []:
+        _add_symbol(sym)
+
+    for item in repository_context.get("candidate_files") or []:
+        if not isinstance(item, Mapping):
+            continue
+        for key in ("functions", "classes", "function_details", "class_details"):
+            for entry in item.get(key) or []:
+                if isinstance(entry, str):
+                    _add_symbol(entry)
+                elif isinstance(entry, Mapping):
+                    _add_symbol(entry.get("name"))
+                    for method in entry.get("methods") or []:
+                        if isinstance(method, str):
+                            _add_symbol(method)
+                        elif isinstance(method, Mapping):
+                            _add_symbol(method.get("name"))
+
+    return symbols
+
+
+def _validate_symbol_grounding(
+    task_data: Mapping[str, Any],
+    validated_task: CodingTask,
+    repository_context: Mapping[str, Any] | None,
+) -> list[str]:
+    """Emit warnings when an explicit target symbol is absent from repository_context."""
+    if not isinstance(repository_context, Mapping):
+        return []
+
+    known_symbols = _extract_known_symbols(repository_context)
+    if not known_symbols:
+        return []
+
+    target_symbol: str | None = None
+    evidence = task_data.get("evidence")
+    if isinstance(evidence, Mapping):
+        raw_symbol = evidence.get("target_symbol")
+        if isinstance(raw_symbol, str) and raw_symbol.strip():
+            target_symbol = raw_symbol.strip()
+
+    if target_symbol is None:
+        match = _TARGET_SYMBOL_RE.search(validated_task.description)
+        if match:
+            target_symbol = match.group(1).strip()
+
+    if not target_symbol:
+        return []
+
+    normalized = target_symbol.casefold()
+    leaf = normalized.rsplit(".", 1)[-1]
+    if normalized not in known_symbols and leaf not in known_symbols:
+        return [
+            f"Target symbol '{target_symbol}' was not found in repository_context known symbols"
+        ]
+
+    return []
+
+
 def validate_task(
     task: Any,
     repository_path: str | Path,
+    repository_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Independently validate one generated coding task.
@@ -194,6 +334,7 @@ def validate_task(
 
     errors.extend(content_errors)
     warnings.extend(content_warnings)
+    warnings.extend(_validate_symbol_grounding(task_data, validated_task, repository_context))
 
     passed = not errors
 
@@ -210,7 +351,8 @@ def validate_task(
 def validate_tasks(
     tasks: list[Any],
     repository_path: str | Path,
-    similarity_threshold: float = 0.82,
+    similarity_threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
+    repository_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Validate coding tasks, detect repeated IDs, and reject near-duplicates.
@@ -230,7 +372,10 @@ def validate_tasks(
     ):
         raise ValueError("similarity_threshold must be a finite number between 0 and 1")
 
-    reports = [validate_task(task, repository_path) for task in tasks]
+    reports = [
+        validate_task(task, repository_path, repository_context=repository_context)
+        for task in tasks
+    ]
 
     # Stage 1: Reject repeated task IDs.
     seen_task_ids: set[str] = set()

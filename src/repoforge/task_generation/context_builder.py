@@ -1,19 +1,9 @@
 from pathlib import Path
 from typing import Any
 
-IGNORED_DIRECTORIES = {
-    ".git",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "node_modules",
-    ".pytest_cache",
-    "dist",
-    "build",
-    ".next",
-    "target",
-    "vendor",
-}
+from repoforge.intelligence.file_discovery import IGNORED_DIRS, is_within_root
+
+IGNORED_DIRECTORIES = IGNORED_DIRS
 
 
 EXTENSION_TO_LANGUAGE = {
@@ -91,12 +81,14 @@ def _read_source_file(
         return ""
 
     root = repository.resolve()
-    path = (root / relative_path).resolve()
+    candidate = root / relative_path
 
-    if not path.is_relative_to(root):
+    if not is_within_root(candidate, root):
         return ""
 
-    if any(part in IGNORED_DIRECTORIES for part in path.relative_to(root).parts):
+    path = candidate.resolve()
+
+    if any(part in IGNORED_DIRS for part in path.relative_to(root).parts):
         return ""
 
     if not path.is_file():
@@ -145,18 +137,21 @@ def _extract_function_details(
         if not isinstance(function, dict):
             continue
 
-        details.append(
-            {
-                "name": function.get("name"),
-                "line": function.get("line"),
-                "end_line": function.get("end_line"),
-                "async": function.get("async", False),
-                "parameters": function.get("parameters", []),
-                "return_annotation": function.get("return_annotation"),
-                "docstring": function.get("docstring"),
-                "decorators": function.get("decorators", []),
-            }
-        )
+        nested = function.get("nested_functions")
+        entry: dict[str, Any] = {
+            "name": function.get("name"),
+            "line": function.get("line"),
+            "end_line": function.get("end_line"),
+            "async": function.get("async", False),
+            "parameters": function.get("parameters", []),
+            "return_annotation": function.get("return_annotation"),
+            "docstring": function.get("docstring"),
+            "decorators": function.get("decorators", []),
+        }
+        if isinstance(nested, list):
+            entry["nested_functions"] = [item for item in nested if isinstance(item, str) and item]
+
+        details.append(entry)
 
     return details
 
@@ -209,6 +204,17 @@ def build_context(
 
     summary = report.get("summary", {})
     code_analysis = report.get("code_analysis", [])
+    raw_api_endpoints = report.get("api_endpoints", [])
+    api_endpoints = raw_api_endpoints if isinstance(raw_api_endpoints, list) else []
+    raw_architecture = report.get("architecture", {})
+    architecture = raw_architecture if isinstance(raw_architecture, dict) else {}
+
+    endpoints_by_file: dict[str, list[dict[str, Any]]] = {}
+    for ep in api_endpoints:
+        if isinstance(ep, dict):
+            ep_path = ep.get("file_path")
+            if isinstance(ep_path, str) and ep_path:
+                endpoints_by_file.setdefault(ep_path.replace("\\", "/"), []).append(ep)
 
     candidate_files = []
     test_files = []
@@ -300,12 +306,36 @@ def build_context(
             item.get("limitations", []) if isinstance(item.get("limitations"), list) else []
         )
 
+        import_details = (
+            item.get("import_details", []) if isinstance(item.get("import_details"), list) else []
+        )
+        local_dependencies = (
+            item.get("local_dependencies", [])
+            if isinstance(item.get("local_dependencies"), list)
+            else []
+        )
+        raw_ref_count = item.get("referenced_by_count", 0)
+        referenced_by_count = (
+            max(0, raw_ref_count)
+            if isinstance(raw_ref_count, int) and not isinstance(raw_ref_count, bool)
+            else 0
+        )
+        normalized_rel_path = relative_path.replace("\\", "/")
+        file_api_endpoints = endpoints_by_file.get(normalized_rel_path, [])
+
+        method_count = sum(
+            len(c.get("methods", [])) for c in class_details if isinstance(c.get("methods"), list)
+        )
         score = (
             len(function_names) * 2
+            + method_count * 2
             + len(class_names) * 3
             + len(interfaces) * 2
             + len(structs) * 2
             + len(imports)
+            + min(referenced_by_count, 5) * 2
+            + len(file_api_endpoints) * 2
+            + min(len(local_dependencies), 5)
         )
 
         candidate_files.append(
@@ -327,6 +357,10 @@ def build_context(
                 "function_details": function_details,
                 "class_details": class_details,
                 "imports": imports,
+                "import_details": import_details,
+                "local_dependencies": local_dependencies,
+                "referenced_by_count": referenced_by_count,
+                "api_endpoints": file_api_endpoints,
                 "errors": item.get("errors", []) if isinstance(item.get("errors"), list) else [],
                 "source_excerpt": source,
             }
@@ -401,9 +435,12 @@ def build_context(
             key=lambda item: item["path"],
         ),
         "unsupported_analysis": report.get("unsupported_analysis", []),
+        "architecture": architecture,
+        "api_endpoints": api_endpoints,
         "repository_summary": {
             "total_files": summary.get("total_files", 0),
             "functions": summary.get("functions", 0),
+            "methods": summary.get("methods", 0),
             "classes": summary.get("classes", 0),
         },
     }

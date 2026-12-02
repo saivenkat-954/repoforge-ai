@@ -1,0 +1,63 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+collecting ... collected 30 items
+
+tests/test_context.py::test_ensure_context_objects PASSED                [  3%]
+tests/test_context.py::test_get_context_objects PASSED                   [  6%]
+tests/test_context.py::test_get_context_objects_no_ensuring PASSED       [ 10%]
+tests/test_context.py::test_get_context_objects_missing PASSED           [ 13%]
+tests/test_context.py::test_multi_enter PASSED                           [ 16%]
+tests/test_context.py::test_global_context_object PASSED                 [ 20%]
+tests/test_context.py::test_context_meta PASSED                          [ 23%]
+tests/test_context.py::test_make_pass_meta_decorator PASSED              [ 26%]
+tests/test_context.py::test_make_pass_meta_decorator_doc PASSED          [ 30%]
+tests/test_context.py::test_hiding_of_unset_sentinel_in_callbacks PASSED [ 33%]
+tests/test_context.py::test_context_pushing PASSED                       [ 36%]
+tests/test_context.py::test_pass_obj PASSED                              [ 40%]
+tests/test_context.py::test_close_before_pop PASSED                      [ 43%]
+tests/test_context.py::test_close_before_exit PASSED                     [ 46%]
+tests/test_context.py::test_multiple_eager_callbacks[natural_order] PASSED [ 50%]
+tests/test_context.py::test_multiple_eager_callbacks[eagerness_precedence] PASSED [ 53%]
+tests/test_context.py::test_no_state_leaks PASSED                        [ 56%]
+tests/test_context.py::test_with_resource PASSED                         [ 60%]
+tests/test_context.py::test_with_resource_exception PASSED               [ 63%]
+tests/test_context.py::test_with_resource_nested_exception PASSED        [ 66%]
+tests/test_context.py::test_make_pass_decorator_args PASSED              [ 70%]
+tests/test_context.py::test_propagate_show_default_setting PASSED        [ 73%]
+tests/test_context.py::test_exit_not_standalone PASSED                   [ 76%]
+tests/test_context.py::test_parameter_source[default] PASSED             [ 80%]
+tests/test_context.py::test_parameter_source[default_map] PASSED         [ 83%]
+tests/test_context.py::test_parameter_source[commandline short] PASSED   [ 86%]
+tests/test_context.py::test_parameter_source[commandline long] PASSED    [ 90%]
+tests/test_context.py::test_parameter_source[environment auto] PASSED    [ 93%]
+tests/test_context.py::test_parameter_source[environment manual] PASSED  [ 96%]
+tests/test_context.py::test_propagate_opt_prefixes PASSED                [100%]
+
+============================== 30 passed in 0.06s ==============================
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /tests
+collecting ... collected 2 items
+
+../tests/test_feature.py::test_iter_params_deduplicate_true_removes_duplicates_preserving_order FAILED [ 50%]
+../tests/test_feature.py::test_iter_params_deduplicate_false_keeps_duplicates FAILED [100%]
+
+=================================== FAILURES ===================================
+____ test_iter_params_deduplicate_true_removes_duplicates_preserving_order _____
+/tests/test_feature.py:8: in test_iter_params_deduplicate_true_removes_duplicates_preserving_order
+    result = iter_params_for_processing([a], [a, b, a, b], deduplicate=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: iter_params_for_processing() got an unexpected keyword argument 'deduplicate'
+_____________ test_iter_params_deduplicate_false_keeps_duplicates ______________
+/tests/test_feature.py:15: in test_iter_params_deduplicate_false_keeps_duplicates
+    result = iter_params_for_processing([a], [a, b, a], deduplicate=False)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: iter_params_for_processing() got an unexpected keyword argument 'deduplicate'
+=========================== short test summary info ============================
+FAILED ../tests/test_feature.py::test_iter_params_deduplicate_true_removes_duplicates_preserving_order
+FAILED ../tests/test_feature.py::test_iter_params_deduplicate_false_keeps_duplicates
+============================== 2 failed in 0.02s ===============================

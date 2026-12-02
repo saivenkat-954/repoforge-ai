@@ -1,0 +1,4 @@
+[
+  "test_iter_params_deduplicate_true_removes_duplicates_preserving_order",
+  "test_iter_params_deduplicate_false_keeps_duplicates"
+]

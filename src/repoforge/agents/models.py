@@ -31,12 +31,16 @@ class AgentInput(BaseModel):
     task: CodingTask
     workspace_path: Path
     run_id: str = Field(min_length=1)
+    baseline_commit: str | None = None
 
     @field_validator("task")
     @classmethod
     def validate_task(cls, value: CodingTask) -> CodingTask:
         task_data = value.model_dump(mode="python")
-        return CodingTask.model_validate(task_data)
+        validated = CodingTask.model_validate(task_data)
+        if not isinstance(validated, CodingTask):
+            raise TypeError("Expected CodingTask from model_validate()")
+        return validated
 
     @field_validator("run_id")
     @classmethod
@@ -45,22 +49,39 @@ class AgentInput(BaseModel):
             raise ValueError("run_id cannot be empty")
         return value
 
+    @field_validator("baseline_commit")
+    @classmethod
+    def validate_baseline_commit(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("baseline_commit cannot be blank")
+        return value.strip() if value is not None else None
+
 
 class AgentResult(BaseModel):
     """Execution outcome returned by an agent adapter.
 
-    ``patch`` is raw, untrusted unified-diff text. Its presence does not mean it
-    is a valid diff or safe to apply. Parsing, path validation, and application
-    are responsibilities of a later integration layer.
+    Contract for ``patch`` capture, redaction, storage, and replay:
+    - Adapters capture raw repository diffs and apply secret redaction before
+      storing ``patch`` in ``AgentResult`` for audit/reporting safety.
+    - When redaction alters ``patch``, ``patch_redacted`` is set to ``True``.
+    - A redacted patch is NOT guaranteed to be replay-safe (context/removed
+      lines may no longer match, or added lines may contain ``[REDACTED]``).
+    - Verification should inspect the isolated workspace directly or fail
+      explicitly via ``RepositoryWorkspace.apply_agent_result()`` when
+      ``patch_redacted`` is ``True``.
     """
 
     status: AgentExecutionStatus
     patch: str | None = Field(
         default=None,
         description=(
-            "Raw, untrusted unified-diff text; not validated or safe to apply "
-            "merely because it is present."
+            "Raw, untrusted unified-diff text (secret-redacted for reporting); "
+            "not guaranteed replay-safe when patch_redacted is True."
         ),
+    )
+    patch_redacted: bool = Field(
+        default=False,
+        description="True when secret redaction modified AgentResult.patch, making replay unsafe.",
     )
     stdout: str = ""
     stderr: str = ""

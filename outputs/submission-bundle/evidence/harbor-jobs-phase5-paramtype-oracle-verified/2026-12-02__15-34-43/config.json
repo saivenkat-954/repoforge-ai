@@ -1,0 +1,8 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-paramtype-oracle-verified",
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-paramtype-describe"
+        }
+    ]
+}

@@ -7,13 +7,14 @@ import json
 from pathlib import Path
 
 from repoforge.benchmarking.result_schema import BenchmarkSuiteResult
+from repoforge.exporter import _prepare_output_file
 
 
 def export_benchmark_json(
     suite_result: BenchmarkSuiteResult,
     output_dir: Path,
 ) -> Path:
-    output_file = output_dir / "benchmark_results.json"
+    output_file = _prepare_output_file(output_dir, "benchmark_results.json")
     output_file.write_text(
         json.dumps(suite_result.model_dump(mode="json"), indent=2, ensure_ascii=False),
         encoding="utf-8",
@@ -25,7 +26,7 @@ def export_benchmark_csv(
     suite_result: BenchmarkSuiteResult,
     output_dir: Path,
 ) -> Path:
-    output_file = output_dir / "benchmark_summary.csv"
+    output_file = _prepare_output_file(output_dir, "benchmark_summary.csv")
     fieldnames = [
         "fixture_id",
         "repository_name",
@@ -90,7 +91,7 @@ def export_benchmark_csv(
 
 
 def export_evaluation_rubric_markdown(output_dir: Path) -> Path:
-    output_file = output_dir / "evaluation_rubric.md"
+    output_file = _prepare_output_file(output_dir, "evaluation_rubric.md")
     lines = [
         "# RepoForge AI — Task Quality Evaluation Rubric",
         "",
@@ -153,7 +154,7 @@ def export_benchmark_markdown(
     suite_result: BenchmarkSuiteResult,
     output_dir: Path,
 ) -> Path:
-    output_file = output_dir / "benchmark_report.md"
+    output_file = _prepare_output_file(output_dir, "benchmark_report.md")
     agg = suite_result.aggregate
 
     lines = [
@@ -248,7 +249,13 @@ def export_benchmark_reports(
 ) -> dict[str, str]:
     """Export JSON, CSV, Markdown benchmark report, and evaluation rubric."""
     output_dir = Path(output_directory)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    for filename in (
+        "benchmark_results.json",
+        "benchmark_summary.csv",
+        "benchmark_report.md",
+        "evaluation_rubric.md",
+    ):
+        _prepare_output_file(output_dir, filename)
 
     json_path = export_benchmark_json(suite_result, output_dir)
     csv_path = export_benchmark_csv(suite_result, output_dir)

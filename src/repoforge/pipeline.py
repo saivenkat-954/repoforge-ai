@@ -1,15 +1,32 @@
+import re
 from pathlib import Path
 from typing import Any
 
+from repoforge.agents.workspace import WorkspaceError, _run_git
 from repoforge.analyzer import analyze_repository
 from repoforge.task_generation.context_builder import build_context
 from repoforge.task_generation.task_generator import generate_tasks
+
+_COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _resolve_base_commit(repository: Path) -> str | None:
+    """Return the repository's 40-character HEAD commit SHA when available."""
+    try:
+        sha = _run_git(["rev-parse", "--verify", "HEAD"], cwd=repository)
+    except WorkspaceError:
+        return None
+    normalized = sha.strip().lower()
+    if _COMMIT_SHA_RE.fullmatch(normalized):
+        return normalized
+    return None
 
 
 def run_pipeline(
     repository_path: str | Path,
     count: int = 5,
     existing_tasks: list[dict[str, Any]] | None = None,
+    category: str | None = None,
 ) -> dict[str, Any]:
     """
     Execute the complete RepoForge AI task-generation pipeline.
@@ -33,6 +50,8 @@ def run_pipeline(
         if not all(isinstance(task, dict) for task in existing_tasks):
             raise ValueError("Every existing task must be a dictionary")
 
+    base_commit = _resolve_base_commit(repository)
+
     # Stage 1: Repository intelligence
     intelligence_report = analyze_repository(repository)
 
@@ -41,13 +60,18 @@ def run_pipeline(
         repository_path=repository,
         report=intelligence_report,
     )
+    if base_commit is not None:
+        repository_context["base_commit"] = base_commit
 
     # Stage 3: Generate, validate, and score tasks
-    generation_report = generate_tasks(
-        repository_context=repository_context,
-        count=count,
-        existing_tasks=existing_tasks,
-    )
+    gen_kwargs: dict[str, Any] = {
+        "repository_context": repository_context,
+        "count": count,
+        "existing_tasks": existing_tasks,
+    }
+    if category is not None:
+        gen_kwargs["category"] = category
+    generation_report = generate_tasks(**gen_kwargs)
 
     generated_count = generation_report.get("generated_count", 0)
     verified_count = generation_report.get("verified_count", 0)
@@ -69,6 +93,7 @@ def run_pipeline(
     return {
         "project": "RepoForge AI",
         "repository": str(repository),
+        "base_commit": base_commit,
         "pipeline_status": pipeline_status,
         "intelligence": intelligence_report,
         "context_summary": {

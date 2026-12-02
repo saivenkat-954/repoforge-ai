@@ -1,0 +1,8 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-bytesio-oracle",
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-bytesiocopy-stats"
+        }
+    ]
+}

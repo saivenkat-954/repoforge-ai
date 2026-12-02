@@ -29,6 +29,7 @@ APPROVED_COMMANDS: dict[str, set[tuple[str, ...]]] = {
 }
 
 _SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9_./:=,@+-]+$")
+_DOCKER_IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,254}\Z")
 
 
 class CommandPolicyError(ValueError):
@@ -52,10 +53,22 @@ def _validate_working_dir(working_dir: str) -> None:
         )
 
 
+def _validate_docker_image(docker_image: str) -> None:
+    if not isinstance(docker_image, str) or not docker_image or not docker_image.strip():
+        raise CommandPolicyError(f"Docker image must be a non-empty string: {docker_image!r}")
+    if docker_image.startswith("-"):
+        raise CommandPolicyError(f"Docker image must not start with '-': {docker_image!r}")
+    if ".." in docker_image or "//" in docker_image:
+        raise CommandPolicyError(f"Malformed Docker image reference: {docker_image!r}")
+    if not _DOCKER_IMAGE_RE.match(docker_image):
+        raise CommandPolicyError(f"Unsafe or malformed Docker image reference: {docker_image!r}")
+
+
 def validate_command(spec: CommandSpec) -> CommandSpec:
     """Validate that a CommandSpec matches the strict allowlist with safe arguments."""
     _validate_token(spec.executable)
     _validate_working_dir(spec.working_dir)
+    _validate_docker_image(spec.docker_image)
 
     for arg in spec.args:
         _validate_token(arg)

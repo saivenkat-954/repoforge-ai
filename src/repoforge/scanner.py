@@ -1,18 +1,12 @@
 from collections import Counter
 from pathlib import Path
 
-IGNORED_DIRS = {
-    ".git",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "node_modules",
-    "dist",
-    "build",
-    ".next",
-    "target",
-    "vendor",
-}
+from repoforge.intelligence.file_discovery import (
+    IGNORED_DIRS as IGNORED_DIRS,
+)
+from repoforge.intelligence.file_discovery import (
+    iter_repository_files,
+)
 
 LANGUAGES = {
     ".py": "Python",
@@ -29,6 +23,65 @@ LANGUAGES = {
     ".c": "C",
 }
 
+TEST_FILE_PATTERNS = (
+    "test_",
+    "_test.py",
+    "_test.go",
+    "_test.c",
+    "_test.cpp",
+    "_test.cc",
+    "test.java",
+    "tests.java",
+    ".test.js",
+    ".test.jsx",
+    ".test.ts",
+    ".test.tsx",
+    ".test.go",
+    ".test.java",
+    ".spec.js",
+    ".spec.jsx",
+    ".spec.ts",
+    ".spec.tsx",
+)
+
+TEST_DIR_NAMES = frozenset({"tests", "test", "__tests__"})
+
+CONFIG_FILENAMES = frozenset(
+    {
+        "pyproject.toml",
+        "package.json",
+        "requirements.txt",
+        "go.mod",
+        "Cargo.toml",
+        "pom.xml",
+        "build.gradle",
+        "build.gradle.kts",
+        "tsconfig.json",
+        "CMakeLists.txt",
+    }
+)
+
+
+def _is_test_file(relative: Path) -> bool:
+    """Identify test files without false positives on names like latest.py or inspector.py."""
+    name = relative.name.lower()
+    if name == "__init__.py":
+        return False
+
+    if any(name.startswith(pattern) or name.endswith(pattern) for pattern in TEST_FILE_PATTERNS):
+        return True
+
+    if ".test." in name or ".spec." in name:
+        return True
+
+    if (
+        any(part.lower() in TEST_DIR_NAMES for part in relative.parts[:-1])
+        and relative.suffix.lower() in LANGUAGES
+    ):
+        return True
+
+    return False
+
 
 def scan_repository(repo_path: str) -> dict:
     root = Path(repo_path).resolve()
@@ -42,14 +95,8 @@ def scan_repository(repo_path: str) -> dict:
     config_files: list[str] = []
     source_directories: set[str] = set()
 
-    for path in root.rglob("*"):
+    for path in iter_repository_files(root):
         relative = path.relative_to(root)
-
-        if any(part in IGNORED_DIRS for part in relative.parts):
-            continue
-
-        if not path.is_file():
-            continue
 
         files.append(relative.as_posix())
 
@@ -58,21 +105,10 @@ def scan_repository(repo_path: str) -> dict:
         if language:
             language_counts[language] += 1
 
-        if "test" in path.name.lower() or "spec" in path.name.lower():
+        if _is_test_file(relative):
             test_files.append(relative.as_posix())
 
-        if path.name in {
-            "pyproject.toml",
-            "package.json",
-            "requirements.txt",
-            "go.mod",
-            "Cargo.toml",
-            "pom.xml",
-            "build.gradle",
-            "build.gradle.kts",
-            "tsconfig.json",
-            "CMakeLists.txt",
-        }:
+        if path.name in CONFIG_FILENAMES:
             config_files.append(relative.as_posix())
 
         if len(relative.parts) > 1:

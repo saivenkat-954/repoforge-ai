@@ -1,6 +1,8 @@
 import pytest
 
+from repoforge import scorer
 from repoforge.scorer import score_task, score_tasks
+from repoforge.task_generation.diversity import DEFAULT_SIMILARITY_THRESHOLD
 
 
 @pytest.fixture
@@ -192,3 +194,54 @@ def test_batch_scoring_penalizes_near_duplicate_tasks(sample_task, repository_co
     assert report["results"][1]["overall_score"] < report["results"][0]["overall_score"]
     assert report["results"][1].get("semantic_originality_penalty") == 15.0
     assert "category_distribution" in report
+
+
+def test_scorer_shares_default_similarity_threshold_and_clamps_penalty():
+    assert scorer.DEFAULT_SIMILARITY_THRESHOLD == DEFAULT_SIMILARITY_THRESHOLD == 0.80
+
+    low_task = {
+        "task_id": "TASK-LOW-1",
+        "title": "Improve",
+        "description": (
+            "Make it better with good proper handle various etc some efficient "
+            "meaningful extension existing functionality."
+        ),
+        "difficulty": "hard",
+        "relevant_files": ["src/unrelated.py"],
+        "requirements": [],
+        "acceptance_criteria": [],
+        "test_scenarios": [],
+    }
+    low_dup = {**low_task, "task_id": "TASK-LOW-2"}
+    context = {"candidate_files": [{"path": "src/actual.py"}], "test_files": []}
+
+    single_score = score_task(low_task, context)["overall_score"]
+    assert single_score < 15.0
+
+    report = score_tasks([low_task, low_dup], context)
+    assert report["results"][1]["semantic_originality_penalty"] == 15.0
+    assert report["results"][1]["overall_score"] == 0.0
+    assert report["results"][1]["overall_score"] >= 0.0
+
+
+def test_repository_relevance_basename_match_scores_80(sample_task):
+    basename_context = {
+        "candidate_files": [
+            {"path": "other/nested/register.py"},
+        ],
+        "test_files": [],
+    }
+    result = score_task(sample_task, basename_context)
+    assert result["dimensions"]["repository_relevance"]["score"] == 80
+
+
+def test_difficulty_calibration_mismatch_scores_60_and_20(sample_task, repository_context):
+    # sample_task estimates as "easy" (1 file, 3 reqs -> +1, 2 criteria, 3 scenarios -> score 1)
+    one_step_mismatch = {**sample_task, "difficulty": "medium"}
+    two_step_mismatch = {**sample_task, "difficulty": "hard"}
+
+    res_one = score_task(one_step_mismatch, repository_context)
+    res_two = score_task(two_step_mismatch, repository_context)
+
+    assert res_one["dimensions"]["difficulty_calibration"]["score"] == 60
+    assert res_two["dimensions"]["difficulty_calibration"]["score"] == 20

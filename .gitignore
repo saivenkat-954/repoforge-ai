@@ -151,7 +151,10 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
+*.tmp
 .venv
 env/
 venv/
@@ -224,5 +227,6 @@ __marimo__/
 
 .idea/
 .vscode/
+.agents/
 # RepoForge generated reports
 output/

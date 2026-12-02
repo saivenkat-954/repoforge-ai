@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import tempfile
 import time
 from datetime import UTC, datetime
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -22,7 +21,24 @@ from repoforge.agents import (
     CodexAdapter,
     RepositoryWorkspace,
 )
-from repoforge.agents.workspace import WorkspaceCleanupError
+from repoforge.agents.codex import _redact
+from repoforge.agents.workspace import (
+    _HUNK_HEADER_RE,
+    InvalidPatchError,
+    WorkspaceCleanupError,
+    _parse_diff_file_header,
+    _parse_diff_git_header,
+    _unquote_git_path,
+)
+from repoforge.exporter import (
+    _escape_inline_code,
+    _prepare_output_file,
+    _prepare_target_file,
+    _safe_write_text,
+    _sanitize_markdown_block,
+    _sanitize_markdown_inline,
+    _strip_temp_workspace_paths,
+)
 from repoforge.task_generation.schemas import CodingTask
 from repoforge.verification import (
     SandboxProvider,
@@ -53,12 +69,8 @@ class TaskCorrectnessStatus(StrEnum):
     REQUIRES_HUMAN_REVIEW = "requires_human_review"
 
 
-_DIFF_GIT_RE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
-_DIFF_HEADER_RE = re.compile(r"^(?:---|\+\+\+) (.+?)(?:\t.*)?$")
-_TEMP_WORKSPACE_RE = re.compile(
-    r"(?:/?[A-Za-z]:)?(?:[/\\]+[^\s`\"'()[\]]+)*[/\\]+repoforge_agent_[A-Za-z0-9_]+[/\\]+workspace[/\\]*"
-)
 _MARKDOWN_STDOUT_LIMIT = 1200
+_MAX_RAW_STDOUT_SCAN = 16384
 
 
 def _extract_changed_files(patch: str | None) -> list[str]:
@@ -67,31 +79,77 @@ def _extract_changed_files(patch: str | None) -> list[str]:
         return []
 
     files: list[str] = []
+    old_remaining = 0
+    new_remaining = 0
 
     def _add_candidate(raw: str) -> None:
-        cleaned = raw.strip().strip('"').replace("\\", "/")
-        if cleaned.startswith(("a/", "b/")):
-            cleaned = cleaned[2:]
-        if not cleaned or cleaned == "/dev/null" or cleaned == "dev/null":
+        cleaned = raw.rstrip("\r\n")
+        if not cleaned or cleaned in ("/dev/null", "dev/null"):
             return
+        if "\\" in cleaned:
+            return
+        if "repoforge_agent_" in cleaned:
+            return
+        posix_path = PurePosixPath(cleaned)
+        win_path = PureWindowsPath(cleaned)
         if (
-            "repoforge_agent_" in cleaned
-            or cleaned.startswith("/")
-            or re.match(r"^[A-Za-z]:/", cleaned)
+            posix_path.is_absolute()
+            or win_path.is_absolute()
+            or bool(win_path.drive)
+            or not posix_path.parts
+            or ".." in posix_path.parts
+            or posix_path.parts[0].rstrip(" .").casefold() == ".git"
         ):
             return
         if cleaned not in files:
             files.append(cleaned)
 
     for line in patch.splitlines():
-        git_match = _DIFF_GIT_RE.match(line)
-        if git_match:
-            _add_candidate(git_match.group(1))
-            _add_candidate(git_match.group(2))
+        if line.startswith("diff --git "):
+            old_remaining = 0
+            new_remaining = 0
+            try:
+                left, right = _parse_diff_git_header(line)
+            except InvalidPatchError:
+                continue
+            _add_candidate(left)
+            _add_candidate(right)
             continue
-        header_match = _DIFF_HEADER_RE.match(line)
-        if header_match:
-            _add_candidate(header_match.group(1))
+
+        if old_remaining > 0 or new_remaining > 0:
+            if line == r"\ No newline at end of file":
+                continue
+            if line.startswith(" "):
+                old_remaining -= 1
+                new_remaining -= 1
+            elif line.startswith("-"):
+                old_remaining -= 1
+            elif line.startswith("+"):
+                new_remaining -= 1
+            else:
+                old_remaining = 0
+                new_remaining = 0
+            continue
+
+        hunk_match = _HUNK_HEADER_RE.match(line)
+        if hunk_match:
+            old_remaining = int(hunk_match.group(2)) if hunk_match.group(2) is not None else 1
+            new_remaining = int(hunk_match.group(4)) if hunk_match.group(4) is not None else 1
+            continue
+
+        if line.startswith(("--- ", "+++ ")):
+            try:
+                _add_candidate(_parse_diff_file_header(line))
+            except InvalidPatchError:
+                continue
+            continue
+
+        if line.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            raw_token = line.split(" ", 2)[2]
+            try:
+                _add_candidate(_unquote_git_path(raw_token))
+            except InvalidPatchError:
+                continue
 
     return files
 
@@ -105,10 +163,10 @@ def _assess_task_correctness(
         return TaskCorrectnessStatus.NOT_VERIFIED_AGENT_FAILED
     if verification_report is None or verification_status is VerificationStatus.ERROR:
         return TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_FAILED
-    if (
-        verification_status is VerificationStatus.FAILED
-        or verification_report.execution_status is StageStatus.FAILED
-    ):
+    if verification_status is VerificationStatus.FAILED or verification_report.execution_status in {
+        StageStatus.FAILED,
+        StageStatus.ERROR,
+    }:
         return TaskCorrectnessStatus.NOT_VERIFIED_EXECUTION_FAILED
     if verification_report.execution_status in {
         StageStatus.SKIPPED,
@@ -126,19 +184,27 @@ def _skip_reason(verification_report: VerificationReport | None) -> str | None:
         return None
     if verification_report.metadata.get("execute_requested") is False:
         return "Execution disabled by configuration (execute_verification=False)."
+    if any(r.missing_dependencies for r in verification_report.execution_results):
+        return "Sandbox execution skipped because required dependencies are missing."
     if verification_report.sandbox_status is SandboxStatus.UNAVAILABLE:
         return "Docker sandbox is unavailable; isolated test execution was skipped."
     if verification_report.test_discovery_status is TestDiscoveryStatus.NONE_FOUND:
         return "No supported runnable tests were discovered in the repository."
     if verification_report.test_discovery_status is TestDiscoveryStatus.UNSUPPORTED:
         return "Repository test runner is unsupported in the sandbox."
+    if verification_report.execution_status is StageStatus.BLOCKED:
+        return "Test execution was blocked by sandbox policy."
     if verification_report.execution_status in {
         StageStatus.SKIPPED,
-        StageStatus.BLOCKED,
         StageStatus.UNSUPPORTED,
     }:
         return "Test execution was skipped."
     return None
+
+
+_SKIP_DISPLAY_STATUSES = frozenset(
+    {StageStatus.SKIPPED, StageStatus.BLOCKED, StageStatus.UNSUPPORTED}
+)
 
 
 def _build_human_review_note(
@@ -166,18 +232,24 @@ def _build_human_review_note(
         )
     reason = _skip_reason(verification_report)
     if reason is not None:
-        return (
+        base = (
             f"{reason} Static checks alone do not prove that natural-language acceptance "
             "criteria are satisfied; human review is required."
         )
-    return (
-        "Baseline repository tests passed, but they do not prove that natural-language "
-        "acceptance criteria are satisfied; review the task outcome manually."
-    )
+    else:
+        base = (
+            "Baseline repository tests passed, but they do not prove that natural-language "
+            "acceptance criteria are satisfied; review the task outcome manually."
+        )
+    if agent_result.patch is None:
+        return f"{base} No patch was captured (patch=None)."
+    if not agent_result.patch.strip():
+        return f'{base} Patch capture succeeded with no file changes (patch="").'
+    return base
 
 
-def _strip_temp_workspace_paths(text: str) -> str:
-    return _TEMP_WORKSPACE_RE.sub("", text)
+def _sanitize_diagnostic(text: str) -> str:
+    return _strip_temp_workspace_paths(_redact(text))
 
 
 def _summarize_markdown_stdout(stdout: str, max_chars: int = _MARKDOWN_STDOUT_LIMIT) -> list[str]:
@@ -211,17 +283,26 @@ def _summarize_markdown_stdout(stdout: str, max_chars: int = _MARKDOWN_STDOUT_LI
         else:
             non_json_lines.append(line)
 
+    scan_limit = max(max_chars * 8, _MAX_RAW_STDOUT_SCAN)
+    was_pre_capped = False
     if saw_json_event:
         if last_agent_message:
-            rendered = _strip_temp_workspace_paths(last_agent_message)
+            candidate = last_agent_message
         elif non_json_lines:
-            rendered = _strip_temp_workspace_paths("\n".join(non_json_lines))
+            candidate = "\n".join(non_json_lines)
         else:
+            candidate = ""
             rendered = "Codex emitted JSONL events without a final agent message; see JSON report."
     else:
-        rendered = _strip_temp_workspace_paths(stdout)
+        candidate = stdout
 
-    if len(rendered) > max_chars:
+    if not saw_json_event or last_agent_message or non_json_lines:
+        if len(candidate) > scan_limit:
+            candidate = candidate[:scan_limit]
+            was_pre_capped = True
+        rendered = _sanitize_diagnostic(candidate)
+
+    if len(rendered) > max_chars or was_pre_capped:
         rendered = (
             rendered[:max_chars].rstrip()
             + "\n...[truncated for Markdown readability; full stdout is preserved in JSON]"
@@ -278,6 +359,7 @@ async def evaluate_task(
             task=task,
             workspace_path=workspace.path,
             run_id=resolved_run_id,
+            baseline_commit=workspace.baseline_commit,
         )
         try:
             agent_result = await selected_adapter.run(agent_input)
@@ -375,7 +457,10 @@ async def evaluate_task(
             cleanup_warning = str(exc)
 
     if cleanup_warning is not None:
-        return report.model_copy(update={"cleanup_warning": cleanup_warning})
+        updated_report = report.model_copy(update={"cleanup_warning": cleanup_warning})
+        if not isinstance(updated_report, AgentEvaluationReport):
+            raise TypeError("Expected AgentEvaluationReport from model_copy()")
+        return updated_report
     return report
 
 
@@ -386,28 +471,55 @@ def export_evaluation_reports(
     """Write paired JSON and Markdown reports, following M9 path conventions."""
     target = Path(output_path)
     if target.suffix.lower() == ".json":
-        json_path = target
-        markdown_path = target.with_suffix(".md")
-        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path = _prepare_target_file(target, "evaluation_report.json", ".json")
+        markdown_path = _prepare_target_file(
+            target.with_suffix(".md"),
+            "evaluation_report.md",
+            ".md",
+        )
     else:
-        target.mkdir(parents=True, exist_ok=True)
-        json_path = target / "evaluation_report.json"
-        markdown_path = target / "evaluation_report.md"
+        json_path = _prepare_output_file(target, "evaluation_report.json")
+        markdown_path = _prepare_output_file(target, "evaluation_report.md")
 
-    json_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    _safe_write_text(json_path, report.model_dump_json(indent=2), encoding="utf-8")
     verification_lines = _verification_markdown(report)
     changed_files = report.changed_files or _extract_changed_files(report.agent_result.patch)
     stdout_lines = _summarize_markdown_stdout(report.agent_result.stdout)
+    stderr_lines = (
+        [f"    {line}" for line in _sanitize_diagnostic(report.agent_result.stderr).splitlines()]
+        if report.agent_result.stderr.strip()
+        else ["No stderr captured."]
+    )
+    error_type = _sanitize_markdown_inline(
+        _sanitize_diagnostic(report.agent_result.error_type or "None")
+    )
+    error_message = _sanitize_markdown_inline(
+        _sanitize_diagnostic(report.agent_result.error_message or "None")
+    )
+    review_note = _sanitize_markdown_block(_sanitize_diagnostic(report.human_review_note))
+    cleanup_warning = (
+        _sanitize_markdown_block(_sanitize_diagnostic(report.cleanup_warning))
+        if report.cleanup_warning
+        else None
+    )
+    patch_lines = (
+        [f"    {line}" for line in _sanitize_diagnostic(report.agent_result.patch).splitlines()]
+        if report.agent_result.patch
+        else ["No patch was captured."]
+    )
 
     lines = [
         "# RepoForge Agent Evaluation",
         "",
-        f"- **Evaluation ID:** `{report.evaluation_id}`",
-        f"- **Run ID:** `{report.run_id}`",
-        f"- **Timestamp (UTC):** {report.timestamp_utc}",
-        f"- **Repository:** `{report.repository_identifier}`",
-        f"- **Baseline commit:** `{report.baseline_commit}`",
-        f"- **Task:** `{report.task_id}` — {report.task_title}",
+        f"- **Evaluation ID:** `{_escape_inline_code(report.evaluation_id)}`",
+        f"- **Run ID:** `{_escape_inline_code(report.run_id)}`",
+        f"- **Timestamp (UTC):** {_sanitize_markdown_inline(report.timestamp_utc)}",
+        f"- **Repository:** `{_escape_inline_code(report.repository_identifier)}`",
+        f"- **Baseline commit:** `{_escape_inline_code(report.baseline_commit)}`",
+        (
+            f"- **Task:** `{_escape_inline_code(report.task_id)}` — "
+            f"{_sanitize_markdown_inline(_sanitize_diagnostic(report.task_title))}"
+        ),
         f"- **Overall status:** `{report.overall_status.value}`",
         f"- **Agent status:** `{report.agent_result.status.value}`",
         f"- **Verification status:** `{report.verification_status.value}`",
@@ -417,7 +529,7 @@ def export_evaluation_reports(
         "## Changed files",
         "",
         *(
-            [f"- `{path}`" for path in changed_files]
+            [f"- `{_escape_inline_code(_sanitize_diagnostic(path))}`" for path in changed_files]
             if changed_files
             else ["No changed files detected."]
         ),
@@ -425,8 +537,8 @@ def export_evaluation_reports(
         "## Agent execution",
         "",
         f"- Duration (s): {report.agent_result.duration_seconds}",
-        f"- Error type: {report.agent_result.error_type or 'None'}",
-        f"- Error: {report.agent_result.error_message or 'None'}",
+        f"- Error type: {error_type}",
+        f"- Error: {error_message}",
         "",
         "### stdout",
         "",
@@ -434,11 +546,7 @@ def export_evaluation_reports(
         "",
         "### stderr",
         "",
-        *(
-            [f"    {line}" for line in report.agent_result.stderr.splitlines()]
-            if report.agent_result.stderr.strip()
-            else ["No stderr captured."]
-        ),
+        *stderr_lines,
         "",
         "## Verification",
         "",
@@ -446,43 +554,57 @@ def export_evaluation_reports(
         "",
         "## Human review",
         "",
-        report.human_review_note,
+        review_note,
         "",
         *(
             [
                 "## Cleanup warning",
                 "",
-                report.cleanup_warning,
+                cleanup_warning,
                 "",
             ]
-            if report.cleanup_warning
+            if cleanup_warning is not None
             else []
         ),
         "## Resulting patch",
         "",
-        *(
-            [f"    {line}" for line in report.agent_result.patch.splitlines()]
-            if report.agent_result.patch
-            else ["No patch was captured."]
-        ),
+        *patch_lines,
         "",
     ]
-    markdown_path.write_text("\n".join(lines), encoding="utf-8")
+    _safe_write_text(markdown_path, "\n".join(lines), encoding="utf-8")
     return {"json": str(json_path.resolve()), "markdown": str(markdown_path.resolve())}
 
 
 def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
     verification = report.verification_report
     if verification is None:
-        return [report.verification_detail or "Verification report was not produced."]
+        return [
+            _sanitize_markdown_block(
+                _sanitize_diagnostic(
+                    report.verification_detail or "Verification report was not produced."
+                )
+            )
+        ]
 
-    frameworks = ", ".join(verification.discovered_test_frameworks) or "None"
+    frameworks = (
+        ", ".join(
+            _sanitize_markdown_inline(_sanitize_diagnostic(fw))
+            for fw in verification.discovered_test_frameworks
+        )
+        or "None"
+    )
     approved_cmds = (
-        ", ".join(" ".join([c.executable, *c.args]) for c in verification.approved_commands)
+        ", ".join(
+            _sanitize_markdown_inline(_sanitize_diagnostic(" ".join([c.executable, *c.args])))
+            for c in verification.approved_commands
+        )
         or "None"
     )
     executed_cmds = (
-        ", ".join(" ".join([c.executable, *c.args]) for c in verification.executed_commands)
+        ", ".join(
+            _sanitize_markdown_inline(_sanitize_diagnostic(" ".join([c.executable, *c.args])))
+            for c in verification.executed_commands
+        )
         or "None"
     )
     skip_reason = _skip_reason(verification)
@@ -500,8 +622,11 @@ def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
         f"- Exit code: {verification.exit_code}",
         f"- Duration (s): {verification.duration_seconds}",
     ]
-    if skip_reason is not None:
-        lines.append(f"- Skipped execution reason: {skip_reason}")
+    if skip_reason is not None and verification.execution_status in _SKIP_DISPLAY_STATUSES:
+        lines.append(
+            f"- Skipped execution reason: "
+            f"{_sanitize_markdown_inline(_sanitize_diagnostic(skip_reason))}"
+        )
     for label, value in (
         ("stdout", verification.stdout_summary),
         ("stderr", verification.stderr_summary),
@@ -512,7 +637,7 @@ def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
                     "",
                     f"### Verification {label}",
                     "",
-                    *[f"    {line}" for line in value.splitlines()],
+                    *[f"    {line}" for line in _sanitize_diagnostic(value).splitlines()],
                 ]
             )
     for heading, details in (
@@ -522,13 +647,21 @@ def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
     ):
         if details:
             lines.extend(
-                ["", f"### Verification {heading}", "", *[f"- {item}" for item in details]]
+                [
+                    "",
+                    f"### Verification {heading}",
+                    "",
+                    *[
+                        f"- {_sanitize_markdown_inline(_sanitize_diagnostic(item))}"
+                        for item in details
+                    ],
+                ]
             )
     for task_result in verification.task_results:
         lines.extend(
             [
                 "",
-                f"### Verified task: {task_result.task_id}",
+                f"### Verified task: {_sanitize_markdown_inline(task_result.task_id)}",
                 "",
                 f"- Schema valid: {task_result.schema_valid}",
                 f"- Evidence valid: {task_result.evidence_valid}",
@@ -541,12 +674,22 @@ def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
             ("Warnings", task_result.warnings),
         ):
             if details:
-                lines.extend(["", f"#### {heading}", "", *[f"- {item}" for item in details]])
+                lines.extend(
+                    [
+                        "",
+                        f"#### {heading}",
+                        "",
+                        *[
+                            f"- {_sanitize_markdown_inline(_sanitize_diagnostic(item))}"
+                            for item in details
+                        ],
+                    ]
+                )
     for result in verification.execution_results:
         lines.extend(
             [
                 "",
-                f"### Command result: {result.command.framework}",
+                f"### Command result: {_sanitize_markdown_inline(result.command.framework)}",
                 "",
                 f"- Status: `{result.execution_status.value}`",
                 f"- Exit code: {result.exit_code}",
@@ -560,6 +703,11 @@ def _verification_markdown(report: AgentEvaluationReport) -> list[str]:
         ):
             if value:
                 lines.extend(
-                    ["", f"#### {label}", "", *[f"    {line}" for line in value.splitlines()]]
+                    [
+                        "",
+                        f"#### {label}",
+                        "",
+                        *[f"    {line}" for line in _sanitize_diagnostic(value).splitlines()],
+                    ]
                 )
     return lines

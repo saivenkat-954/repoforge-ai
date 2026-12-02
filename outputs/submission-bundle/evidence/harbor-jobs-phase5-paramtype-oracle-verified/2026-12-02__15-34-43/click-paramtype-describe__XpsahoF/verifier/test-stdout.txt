@@ -1,0 +1,57 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+collecting ... collected 38 items
+
+tests/test_info_dict.py::test_parameter[Func ParamType] PASSED           [  2%]
+tests/test_info_dict.py::test_parameter[UNPROCESSED ParamType] PASSED    [  5%]
+tests/test_info_dict.py::test_parameter[STRING ParamType] PASSED         [  7%]
+tests/test_info_dict.py::test_parameter[Choice ParamType] PASSED         [ 10%]
+tests/test_info_dict.py::test_parameter[DateTime ParamType] PASSED       [ 13%]
+tests/test_info_dict.py::test_parameter[INT ParamType] PASSED            [ 15%]
+tests/test_info_dict.py::test_parameter[IntRange ParamType] PASSED       [ 18%]
+tests/test_info_dict.py::test_parameter[FLOAT ParamType] PASSED          [ 21%]
+tests/test_info_dict.py::test_parameter[FloatRange ParamType] PASSED     [ 23%]
+tests/test_info_dict.py::test_parameter[Bool ParamType] PASSED           [ 26%]
+tests/test_info_dict.py::test_parameter[UUID ParamType] PASSED           [ 28%]
+tests/test_info_dict.py::test_parameter[File ParamType] PASSED           [ 31%]
+tests/test_info_dict.py::test_parameter[Path ParamType] PASSED           [ 34%]
+tests/test_info_dict.py::test_parameter[Tuple ParamType] PASSED          [ 36%]
+tests/test_info_dict.py::test_parameter[Option] PASSED                   [ 39%]
+tests/test_info_dict.py::test_parameter[Flag Option] PASSED              [ 42%]
+tests/test_info_dict.py::test_parameter[Argument] PASSED                 [ 44%]
+tests/test_info_dict.py::test_command[Command] PASSED                    [ 47%]
+tests/test_info_dict.py::test_command[Group] PASSED                      [ 50%]
+tests/test_info_dict.py::test_command[Nested Group] PASSED               [ 52%]
+tests/test_info_dict.py::test_context PASSED                             [ 55%]
+tests/test_info_dict.py::test_paramtype_no_name PASSED                   [ 57%]
+tests/test_info_dict.py::test_param_to_info_dict_help[None-option] PASSED [ 60%]
+tests/test_info_dict.py::test_param_to_info_dict_help[None-argument] PASSED [ 63%]
+tests/test_info_dict.py::test_param_to_info_dict_help[empty-option] PASSED [ 65%]
+tests/test_info_dict.py::test_param_to_info_dict_help[empty-argument] PASSED [ 68%]
+tests/test_info_dict.py::test_param_to_info_dict_help[single-line-option] PASSED [ 71%]
+tests/test_info_dict.py::test_param_to_info_dict_help[single-line-argument] PASSED [ 73%]
+tests/test_info_dict.py::test_param_to_info_dict_help[multi-line-option] PASSED [ 76%]
+tests/test_info_dict.py::test_param_to_info_dict_help[multi-line-argument] PASSED [ 78%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[no-help-option] PASSED [ 81%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[no-help-argument] PASSED [ 84%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[help-option] PASSED [ 86%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[help-argument] PASSED [ 89%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[custom-label-option] PASSED [ 92%]
+tests/test_info_dict.py::test_param_to_info_dict_deprecated_help[custom-label-argument] PASSED [ 94%]
+tests/test_info_dict.py::test_argument_to_info_dict_nargs PASSED         [ 97%]
+tests/test_info_dict.py::test_command_to_info_dict_multiple_arguments PASSED [100%]
+
+============================== 38 passed in 0.03s ==============================
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /tests
+collecting ... collected 2 items
+
+../tests/test_feature.py::test_paramtype_describe_without_param PASSED   [ 50%]
+../tests/test_feature.py::test_paramtype_describe_with_param_and_composite PASSED [100%]
+
+============================== 2 passed in 0.01s ===============================

@@ -106,20 +106,26 @@ def test_agent_result_rejects_error_information_for_successful_status():
 
 
 @pytest.mark.parametrize(
-    ("status", "error_message"),
+    ("status", "error_message", "error_type"),
     [
-        (AgentExecutionStatus.TIMED_OUT, "Execution deadline exceeded."),
-        (AgentExecutionStatus.CANCELLED, "Execution was cancelled by the caller."),
+        (AgentExecutionStatus.TIMED_OUT, "Execution deadline exceeded.", "TimeoutError"),
+        (
+            AgentExecutionStatus.CANCELLED,
+            "Execution was cancelled by the caller.",
+            "CancelledError",
+        ),
     ],
 )
 def test_timeout_and_cancellation_may_include_explanatory_error(
     status: AgentExecutionStatus,
     error_message: str,
+    error_type: str,
 ):
-    result = AgentResult(status=status, error_message=error_message)
+    result = AgentResult(status=status, error_message=error_message, error_type=error_type)
 
     assert result.status is status
     assert result.error_message == error_message
+    assert result.error_type == error_type
 
 
 def test_patch_is_documented_and_retained_as_raw_untrusted_text():

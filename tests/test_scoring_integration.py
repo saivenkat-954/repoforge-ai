@@ -1,3 +1,6 @@
+import re
+
+from repoforge.scorer import BOILERPLATE_PHRASES, VAGUE_TERMS, score_tasks
 from repoforge.task_generation.task_generator import generate_tasks
 
 
@@ -144,3 +147,118 @@ def test_verified_only_metrics_exclude_rejected_tasks(tmp_path, monkeypatch):
     assert result["average_quality_score"] == result["verified_quality_report"]["average_score"]
     assert sum(result["grade_distribution"].values()) == 1
     assert sum(result["category_distribution"].values()) == 1
+
+
+def test_evidence_generated_tasks_avoid_boilerplate_and_vague_penalties_in_score_tasks(tmp_path):
+    src_dir = tmp_path / "src"
+    tests_dir = tmp_path / "tests"
+    src_dir.mkdir()
+    tests_dir.mkdir()
+
+    orders_src = (
+        '@router.post("/orders")\n'
+        "def create_order(payload, customer_id) -> dict:\n"
+        '    """Persist an order record for the customer."""\n'
+        "    # TODO: reject negative quantities\n"
+        "    return {'customer_id': customer_id}\n"
+    )
+    (src_dir / "orders.py").write_text(orders_src, encoding="utf-8")
+
+    processor_src = (
+        "def reconcile_batch(request, a, b, c, d, e, f) -> list:\n"
+        '    """Reconcile incoming batch items against stored entries."""\n'
+        "    for group in request.groups:\n"
+        "        for entry in group:\n"
+        "            pass\n"
+        "    return open(request.filename).read().splitlines()\n"
+    )
+    (src_dir / "processor.py").write_text(processor_src, encoding="utf-8")
+
+    test_orders_src = (
+        "def test_create_order():\n    assert create_order({}, 1) == {'customer_id': 1}\n"
+    )
+    (tests_dir / "test_orders.py").write_text(test_orders_src, encoding="utf-8")
+
+    context = {
+        "repository": "clean-scoring-repo",
+        "repository_path": str(tmp_path),
+        "languages": ["Python"],
+        "frameworks": ["FastAPI", "Pytest"],
+        "candidate_files": [
+            {
+                "path": "src/orders.py",
+                "repository_path": str(tmp_path),
+                "language": "Python",
+                "functions": ["create_order"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "create_order",
+                        "line": 2,
+                        "end_line": 5,
+                        "parameters": ["payload", "customer_id"],
+                        "return_annotation": "dict",
+                        "decorators": ['router.post("/orders")'],
+                        "docstring": "Persist an order record for the customer.",
+                    }
+                ],
+                "class_details": [],
+                "api_endpoints": [
+                    {
+                        "method": "POST",
+                        "path": "/orders",
+                        "handler_symbol": "create_order",
+                    }
+                ],
+                "source_excerpt": orders_src,
+            },
+            {
+                "path": "src/processor.py",
+                "repository_path": str(tmp_path),
+                "language": "Python",
+                "functions": ["reconcile_batch"],
+                "classes": [],
+                "function_details": [
+                    {
+                        "name": "reconcile_batch",
+                        "line": 1,
+                        "end_line": 6,
+                        "parameters": ["request", "a", "b", "c", "d", "e", "f"],
+                        "return_annotation": "list",
+                        "decorators": [],
+                        "docstring": "Reconcile incoming batch items against stored entries.",
+                    }
+                ],
+                "class_details": [],
+                "source_excerpt": processor_src,
+            },
+        ],
+        "test_files": ["tests/test_orders.py"],
+        "test_file_details": [
+            {
+                "path": "tests/test_orders.py",
+                "functions": ["test_create_order"],
+                "imports": [],
+                "source_excerpt": test_orders_src,
+            }
+        ],
+    }
+
+    result = generate_tasks(context, count=4)
+    assert result["generation_mode"] == "evidence_driven"
+    assert result["generated_count"] == 4
+
+    score_report = score_tasks(result["tasks"], repository_context=context)
+    assert score_report["total_tasks"] == 4
+    assert score_report["average_score"] >= 80.0
+
+    for task, scored in zip(result["tasks"], score_report["results"], strict=True):
+        recs = scored["recommendations"]
+        assert not any(rec.startswith("Replace vague wording:") for rec in recs)
+        assert "Replace generic boilerplate with repository-specific details." not in recs
+        assert scored["dimensions"]["instruction_clarity"]["score"] == 100
+        assert scored["overall_score"] >= 80.0
+
+        combined = " ".join([task["title"], task["description"], *task["requirements"]]).lower()
+        assert not any(phrase in combined for phrase in BOILERPLATE_PHRASES)
+        assert not any(re.search(rf"\b{re.escape(term)}\b", combined) for term in VAGUE_TERMS)

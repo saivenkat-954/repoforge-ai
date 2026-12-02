@@ -9,6 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from repoforge.analyzer import analyze_repository
+from repoforge.intelligence.file_discovery import is_symlink_or_junction, is_within_root
 from repoforge.validator import validate_tasks
 from repoforge.verification.models import (
     BehavioralStatus,
@@ -34,6 +35,11 @@ def _load_tasks_from_file(task_file: str | Path) -> list[dict[str, Any]]:
         return [item for item in data if isinstance(item, dict)]
     if isinstance(data, dict):
         if "generation" in data and isinstance(data["generation"], dict):
+            verified_tasks = data["generation"].get("verified_tasks")
+            if isinstance(verified_tasks, list):
+                verified_items = [item for item in verified_tasks if isinstance(item, dict)]
+                if verified_items:
+                    return verified_items
             tasks = data["generation"].get("tasks", [])
             if isinstance(tasks, list):
                 return [item for item in tasks if isinstance(item, dict)]
@@ -54,15 +60,19 @@ def _check_symlink_escape(relevant_files: list[str], repository: Path) -> list[s
         current = repository
         for part in posix_path.parts:
             current = current / part
-            if current.is_symlink():
+            if is_symlink_or_junction(current):
                 try:
                     resolved = current.resolve()
                     if not resolved.is_relative_to(repository):
                         errors.append(
-                            f"Symlink in relevant_files escapes repository boundary: {raw_path}"
+                            "Symlink or junction in relevant_files escapes repository boundary: "
+                            f"{raw_path}"
                         )
                 except OSError:
-                    errors.append(f"Could not resolve symlink safely: {raw_path}")
+                    errors.append(f"Could not resolve link safely: {raw_path}")
+                break
+            if current.exists() and not is_within_root(current, repository):
+                errors.append(f"Path in relevant_files escapes repository boundary: {raw_path}")
                 break
     return errors
 
@@ -90,6 +100,28 @@ def _resolve_task_symbols(
                     symbol_names.add(str(item["name"]))
                 elif isinstance(item, str):
                     symbol_names.add(item)
+        for func in file_record.get("functions", []):
+            if isinstance(func, dict):
+                for nested in func.get("nested_functions", []):
+                    if isinstance(nested, dict) and nested.get("name"):
+                        symbol_names.add(str(nested["name"]))
+                    elif isinstance(nested, str) and nested:
+                        symbol_names.add(nested)
+        for cls in file_record.get("classes", []):
+            if not isinstance(cls, dict):
+                continue
+            for method_name in cls.get("methods", []):
+                if isinstance(method_name, str) and method_name:
+                    symbol_names.add(method_name)
+            for method in cls.get("method_details", []):
+                if isinstance(method, dict):
+                    if method.get("name"):
+                        symbol_names.add(str(method["name"]))
+                    for nested in method.get("nested_functions", []):
+                        if isinstance(nested, dict) and nested.get("name"):
+                            symbol_names.add(str(nested["name"]))
+                        elif isinstance(nested, str) and nested:
+                            symbol_names.add(nested)
         if target_symbol in symbol_names:
             return StageStatus.PASSED, [target_symbol], []
 
@@ -217,6 +249,12 @@ def verify_repository(
         )
         execution_status = StageStatus.UNSUPPORTED
         behavioral_status = BehavioralStatus.UNSUPPORTED
+    elif discovery.status == TestDiscoveryStatus.ERROR:
+        sandbox_status = (
+            SandboxStatus.AVAILABLE if provider.is_available() else SandboxStatus.UNAVAILABLE
+        )
+        execution_status = StageStatus.ERROR
+        behavioral_status = BehavioralStatus.NOT_EXECUTED
     elif discovery.status != TestDiscoveryStatus.FOUND:
         sandbox_status = (
             SandboxStatus.AVAILABLE if provider.is_available() else SandboxStatus.UNAVAILABLE
@@ -236,23 +274,58 @@ def verify_repository(
             executed_commands.append(cmd)
             failure_details.extend(exec_res.failure_details)
 
-        if any(r.execution_status == StageStatus.FAILED for r in execution_results):
+        if not execution_results:
+            execution_status = StageStatus.SKIPPED
+            behavioral_status = BehavioralStatus.NOT_EXECUTED
+        elif any(r.execution_status == StageStatus.FAILED for r in execution_results):
             execution_status = StageStatus.FAILED
             behavioral_status = BehavioralStatus.BASELINE_TESTS_FAILED
+        elif any(r.execution_status == StageStatus.ERROR for r in execution_results):
+            execution_status = StageStatus.ERROR
+            behavioral_status = BehavioralStatus.NOT_EXECUTED
+        elif any(r.execution_status == StageStatus.BLOCKED for r in execution_results):
+            execution_status = StageStatus.BLOCKED
+            behavioral_status = BehavioralStatus.NOT_EXECUTED
+        elif any(r.execution_status == StageStatus.UNSUPPORTED for r in execution_results):
+            execution_status = StageStatus.UNSUPPORTED
+            behavioral_status = BehavioralStatus.UNSUPPORTED
         elif any(r.execution_status == StageStatus.SKIPPED for r in execution_results):
             execution_status = StageStatus.SKIPPED
             behavioral_status = BehavioralStatus.NOT_EXECUTED
             warnings.append("Sandbox execution skipped because required dependencies are missing.")
-        else:
+        elif all(r.execution_status == StageStatus.PASSED for r in execution_results):
             execution_status = StageStatus.PASSED
             behavioral_status = (
                 BehavioralStatus.REQUIRES_HUMAN_REVIEW
                 if task_results
                 else BehavioralStatus.BASELINE_TESTS_PASSED
             )
+        else:
+            execution_status = StageStatus.ERROR
+            behavioral_status = BehavioralStatus.NOT_EXECUTED
 
-    # Aggregate execution summaries
-    last_exit_code = execution_results[-1].exit_code if execution_results else None
+    # Aggregate execution summaries — use the first result whose status matches
+    # the aggregate execution_status, so BLOCKED/ERROR/SKIPPED/UNSUPPORTED exit
+    # codes are taken from the first causal result, not the last.
+    if execution_status == StageStatus.FAILED:
+        first_failed = next(
+            (r for r in execution_results if r.execution_status == StageStatus.FAILED),
+            None,
+        )
+        last_exit_code = first_failed.exit_code if first_failed is not None else None
+    elif execution_status in {
+        StageStatus.ERROR,
+        StageStatus.BLOCKED,
+        StageStatus.SKIPPED,
+        StageStatus.UNSUPPORTED,
+    }:
+        first_relevant = next(
+            (r for r in execution_results if r.execution_status == execution_status),
+            None,
+        )
+        last_exit_code = first_relevant.exit_code if first_relevant is not None else None
+    else:
+        last_exit_code = execution_results[-1].exit_code if execution_results else None
     total_exec_duration = (
         round(sum(r.duration_seconds or 0.0 for r in execution_results), 4)
         if execution_results
@@ -264,6 +337,8 @@ def verify_repository(
     # Layer E: Overall Verification Status (never imply skipped/blocked passed)
     if schema_valid is False or evidence_valid is False or execution_status == StageStatus.FAILED:
         overall_status = VerificationStatus.FAILED
+    elif execution_status == StageStatus.ERROR:
+        overall_status = VerificationStatus.ERROR
     elif execution_status == StageStatus.BLOCKED:
         overall_status = VerificationStatus.BLOCKED
     elif execution_status in {StageStatus.SKIPPED, StageStatus.UNSUPPORTED}:

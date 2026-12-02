@@ -1,0 +1,8 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-completion-oracle",
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-completionitem-to-dict"
+        }
+    ]
+}

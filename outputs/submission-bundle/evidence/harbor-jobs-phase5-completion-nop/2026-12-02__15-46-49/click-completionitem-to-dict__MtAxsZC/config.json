@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "outputs\\harbor-click-tasks\\click-completionitem-to-dict"
+    },
+    "trial_name": "click-completionitem-to-dict__MtAxsZC",
+    "trials_dir": "outputs\\harbor-jobs-phase5-completion-nop\\2026-12-02__15-46-49",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "27352416-be81-4814-9f2e-10518a3ca7b2"
+}

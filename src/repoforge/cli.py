@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from repoforge.agents import CodexAdapter
+from repoforge.agents.codex import _redact
+from repoforge.agents.workspace import WorkspaceCleanupError, WorkspaceError
 from repoforge.benchmarking.benchmark_runner import run_benchmark_suite
 from repoforge.benchmarking.report_generator import export_benchmark_reports
 from repoforge.evaluation import (
@@ -13,9 +15,10 @@ from repoforge.evaluation import (
     evaluate_task,
     export_evaluation_reports,
 )
-from repoforge.exporter import export_report
+from repoforge.exporter import _strip_temp_workspace_paths, export_report
 from repoforge.pipeline import run_pipeline
 from repoforge.task_generation.schemas import CodingTask
+from repoforge.task_generation.task_generator import SUPPORTED_CATEGORIES
 from repoforge.verification.models import VerificationStatus
 from repoforge.verification.reporting import export_verification_reports
 from repoforge.verification.verification_runner import (
@@ -24,9 +27,14 @@ from repoforge.verification.verification_runner import (
 )
 
 
+def _sanitize_cli_diagnostic(value: object) -> str:
+    """Strip temp workspace paths and secrets from CLI diagnostic messages."""
+    return _strip_temp_workspace_paths(_redact(str(value)))
+
+
 def generate_command(args):
     repository = Path(args.repo).expanduser().resolve()
-    output_directory = Path(args.output).expanduser().resolve()
+    output_directory = Path(args.output).expanduser()
 
     try:
         if not repository.exists() or not repository.is_dir():
@@ -39,10 +47,14 @@ def generate_command(args):
 
         print(f"[1/4] Analyzing repository: {repository}")
 
-        result = run_pipeline(
-            repository_path=repository,
-            count=args.count,
-        )
+        pipeline_kwargs: dict[str, Any] = {
+            "repository_path": repository,
+            "count": args.count,
+        }
+        category = getattr(args, "category", None)
+        if category is not None:
+            pipeline_kwargs["category"] = category
+        result = run_pipeline(**pipeline_kwargs)
 
         print("[2/4] Repository analysis completed")
         print("[3/4] Generating and validating tasks")
@@ -110,19 +122,19 @@ def generate_command(args):
         return 2
 
     except (ValueError, OSError) as error:
-        print(f"\nRepoForge error: {error}", file=sys.stderr)
+        print(f"\nRepoForge error: {_sanitize_cli_diagnostic(error)}", file=sys.stderr)
         return 1
 
     except Exception as error:
         print(
-            f"\nUnexpected error: {type(error).__name__}: {error}",
+            f"\nUnexpected error: {type(error).__name__}: {_sanitize_cli_diagnostic(error)}",
             file=sys.stderr,
         )
         return 1
 
 
 def benchmark_command(args):
-    output_directory = Path(args.output).expanduser().resolve()
+    output_directory = Path(args.output).expanduser()
 
     try:
         if not args.suite and not args.repo:
@@ -169,12 +181,12 @@ def benchmark_command(args):
         return 0
 
     except (ValueError, OSError) as error:
-        print(f"\nRepoForge benchmark error: {error}", file=sys.stderr)
+        print(f"\nRepoForge benchmark error: {_sanitize_cli_diagnostic(error)}", file=sys.stderr)
         return 1
 
     except Exception as error:
         print(
-            f"\nUnexpected error: {type(error).__name__}: {error}",
+            f"\nUnexpected error: {type(error).__name__}: {_sanitize_cli_diagnostic(error)}",
             file=sys.stderr,
         )
         return 1
@@ -183,7 +195,7 @@ def benchmark_command(args):
 def verify_command(args):
     repository = Path(args.repo).expanduser().resolve()
     task_file = Path(args.task_file).expanduser().resolve() if args.task_file else None
-    output_path = Path(args.output).expanduser().resolve()
+    output_path = Path(args.output).expanduser()
 
     try:
         if not repository.exists() or not repository.is_dir():
@@ -217,7 +229,7 @@ def verify_command(args):
         if report.failure_details:
             print("\n========== FAILURES / BLOCKS ==========")
             for detail in report.failure_details:
-                print(f"- {detail}")
+                print(f"- {_sanitize_cli_diagnostic(detail)}")
 
         print("\n========== OUTPUT FILES ==========")
         for file_type, file_path in files.items():
@@ -235,13 +247,13 @@ def verify_command(args):
             return 2
         return 0
 
-    except (ValueError, OSError) as error:
-        print(f"\nRepoForge verify error: {error}", file=sys.stderr)
+    except (ValueError, OSError, WorkspaceError, WorkspaceCleanupError) as error:
+        print(f"\nRepoForge verify error: {_sanitize_cli_diagnostic(error)}", file=sys.stderr)
         return 1
 
     except Exception as error:
         print(
-            f"\nUnexpected error: {type(error).__name__}: {error}",
+            f"\nUnexpected error: {type(error).__name__}: {_sanitize_cli_diagnostic(error)}",
             file=sys.stderr,
         )
         return 1
@@ -257,10 +269,13 @@ def _select_task_for_evaluation(
     raw_data = json.loads(task_file.read_text(encoding="utf-8"))
     if isinstance(raw_data, dict):
         generation = raw_data.get("generation")
-        if isinstance(generation, dict) and isinstance(generation.get("verified_tasks"), list):
-            verified_tasks = [
-                item for item in generation["verified_tasks"] if isinstance(item, dict)
-            ]
+        if isinstance(generation, dict):
+            if isinstance(generation.get("verified_tasks"), list):
+                verified_tasks = [
+                    item for item in generation["verified_tasks"] if isinstance(item, dict)
+                ]
+            if isinstance(generation.get("tasks"), list):
+                tasks = [item for item in generation["tasks"] if isinstance(item, dict)]
 
     ordered_candidates = verified_tasks + tasks if verified_tasks else tasks
     if not ordered_candidates:
@@ -277,13 +292,16 @@ def _select_task_for_evaluation(
         if selected is None:
             raise ValueError(f"Task ID '{task_id}' was not found in {task_file}")
 
-    return CodingTask.model_validate(selected)
+    validated = CodingTask.model_validate(selected)
+    if not isinstance(validated, CodingTask):
+        raise TypeError("Expected CodingTask from model_validate()")
+    return validated
 
 
 def evaluate_command(args):
     repository = Path(args.repo).expanduser().resolve()
     task_file = Path(args.task_file).expanduser().resolve()
-    output_path = Path(args.output).expanduser().resolve()
+    output_path = Path(args.output).expanduser()
 
     try:
         if not repository.exists() or not repository.is_dir():
@@ -317,7 +335,9 @@ def evaluate_command(args):
 
         print(f"Evaluation ID:     {report.evaluation_id}")
         print(f"Repository:        {report.repository_identifier}")
-        print(f"Task:              {report.task_id} — {report.task_title}")
+        print(
+            f"Task:              {report.task_id} — {_sanitize_cli_diagnostic(report.task_title)}"
+        )
         print(f"Overall status:    {report.overall_status.value}")
         print(f"Agent status:      {report.agent_result.status.value}")
         print(f"Verification:      {report.verification_status.value}")
@@ -325,7 +345,7 @@ def evaluate_command(args):
         print(f"Changed files:     {changed}")
         print(f"Human review req:  {report.human_review_required}")
         if report.cleanup_warning:
-            print(f"Cleanup warning:   {report.cleanup_warning}")
+            print(f"Cleanup warning:   {_sanitize_cli_diagnostic(report.cleanup_warning)}")
 
         print("\n========== OUTPUT FILES ==========")
         for file_type, file_path in files.items():
@@ -335,13 +355,13 @@ def evaluate_command(args):
             return 1
         return 0
 
-    except (ValueError, OSError) as error:
-        print(f"\nRepoForge evaluate error: {error}", file=sys.stderr)
+    except (ValueError, OSError, WorkspaceError, WorkspaceCleanupError) as error:
+        print(f"\nRepoForge evaluate error: {_sanitize_cli_diagnostic(error)}", file=sys.stderr)
         return 1
 
     except Exception as error:
         print(
-            f"\nUnexpected error: {type(error).__name__}: {error}",
+            f"\nUnexpected error: {type(error).__name__}: {_sanitize_cli_diagnostic(error)}",
             file=sys.stderr,
         )
         return 1
@@ -376,6 +396,13 @@ def main():
         default=5,
         metavar="1-6",
         help="Number of tasks to generate (1-6).",
+    )
+
+    generate_parser.add_argument(
+        "--category",
+        choices=SUPPORTED_CATEGORIES,
+        default=None,
+        help="Optional task category filter (for example, 'feature').",
     )
 
     generate_parser.add_argument(

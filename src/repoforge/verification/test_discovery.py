@@ -73,9 +73,14 @@ def discover_tests(repository_path: str | Path) -> TestDiscoveryResult:
             commands.append(validate_command(spec))
         elif py_tests:
             frameworks.append("unittest")
+            unittest_args = ["-m", "unittest", "discover"]
+            if (root / "tests").is_dir():
+                unittest_args.extend(["-s", "tests"])
+            elif (root / "test").is_dir():
+                unittest_args.extend(["-s", "test"])
             spec = CommandSpec(
                 executable="python",
-                args=["-m", "unittest", "discover", "-s", "tests"],
+                args=unittest_args,
                 working_dir=".",
                 framework="unittest",
                 language="Python",

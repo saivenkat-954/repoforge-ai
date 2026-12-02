@@ -1,5 +1,8 @@
+import inspect
+
 import pytest
 
+from repoforge.task_generation.diversity import DEFAULT_SIMILARITY_THRESHOLD
 from repoforge.validator import validate_task, validate_tasks
 
 
@@ -262,3 +265,147 @@ def test_identical_tasks_targeting_same_function_are_rejected(tmp_path):
     assert result["passed"] == 1
     assert result["failed"] == 1
     assert len(result["duplicate_pairs"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("unsafe_path", "expected_fragment"),
+    [
+        ("CON", "Reserved Windows device name"),
+        ("con.py", "Reserved Windows device name"),
+        ("NUL", "Reserved Windows device name"),
+        ("COM1", "Reserved Windows device name"),
+        ("LPT1.txt", "Reserved Windows device name"),
+        ("src /example.py", "Unsafe or invalid Windows path component"),
+        ("src/example.", "Unsafe or invalid Windows path component"),
+        ("src/bad<file.py", "Unsafe or invalid Windows path component"),
+        ("src/bad>file.py", "Unsafe or invalid Windows path component"),
+        (".git/config", "ignored directory"),
+        ("node_modules/a.js", "ignored directory"),
+        ("src/../outside.py", "Unsafe relevant file path"),
+        ("C:\\temp\\example.py", "Unsafe relevant file path"),
+        ("C:example.py", "Unsafe relevant file path"),
+    ],
+)
+def test_unsafe_and_reserved_relevant_file_paths_are_rejected(
+    tmp_path,
+    unsafe_path,
+    expected_fragment,
+):
+    result = validate_task(make_valid_task(unsafe_path), tmp_path)
+
+    assert result["passed"] is False
+    assert any(expected_fragment in error for error in result["errors"])
+
+
+def test_symlink_relevant_file_is_rejected_real_symlink(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    outside = tmp_path / "outside.py"
+    outside.write_text("print('outside')\n", encoding="utf-8")
+
+    link_path = repo / "src" / "linked.py"
+    try:
+        link_path.symlink_to(outside)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1314:
+            pytest.skip("Windows symlink privilege (winerror 1314) unavailable")
+        raise
+
+    result = validate_task(make_valid_task("src/linked.py"), repo)
+
+    assert result["passed"] is False
+    assert any("symlink" in error or "outside repository" in error for error in result["errors"])
+
+
+def test_symlink_relevant_file_is_rejected_via_is_within_root_monkeypatch(tmp_path, monkeypatch):
+    source_file = tmp_path / "src" / "example.py"
+    source_file.parent.mkdir()
+    source_file.write_text("def example():\n    return True\n", encoding="utf-8")
+
+    monkeypatch.setattr("repoforge.validator.is_within_root", lambda _path, _root: False)
+
+    result = validate_task(make_valid_task("src/example.py"), tmp_path)
+
+    assert result["passed"] is False
+    assert any("symlink" in error or "outside repository" in error for error in result["errors"])
+
+
+def test_symbol_grounding_warnings_with_optional_repository_context(tmp_path):
+    source_file = tmp_path / "src" / "example.py"
+    source_file.parent.mkdir()
+    source_file.write_text("def existing_fn():\n    return True\n", encoding="utf-8")
+
+    task = make_valid_task("src/example.py", task_id="task-sym-1")
+    task["description"] = (
+        "Improve the example module by validating incoming values before processing.\n\n"
+        "Target symbol: `missing_fn`."
+    )
+
+    # Absent target symbol emits warning while keeping task valid/passed
+    missing_ctx = {
+        "candidate_files": [
+            {"path": "src/example.py", "functions": ["existing_fn"]},
+        ]
+    }
+    warn_report = validate_tasks([task], tmp_path, repository_context=missing_ctx)
+    assert warn_report["all_passed"] is True
+    assert warn_report["results"][0]["passed"] is True
+    assert any("missing_fn" in w for w in warn_report["results"][0]["warnings"])
+
+    # Present target symbol emits no symbol-grounding warning
+    present_ctx = {
+        "candidate_files": [
+            {"path": "src/example.py", "functions": ["missing_fn"]},
+        ]
+    }
+    clean_report = validate_tasks([task], tmp_path, repository_context=present_ctx)
+    assert clean_report["all_passed"] is True
+    assert not any("missing_fn" in w for w in clean_report["results"][0]["warnings"])
+
+    # None repository_context emits no symbol-grounding warning
+    none_report = validate_tasks([task], tmp_path, repository_context=None)
+    assert none_report["all_passed"] is True
+    assert not any("missing_fn" in w for w in none_report["results"][0]["warnings"])
+
+
+def test_validator_rejects_case_variant_ignored_dir_and_ntfs_junction_to_git(tmp_path, monkeypatch):
+    import os
+
+    from repoforge.intelligence import file_discovery
+
+    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    (tmp_path / ".GIT").mkdir()
+    (tmp_path / ".GIT" / "config").write_text("[core]\n", encoding="utf-8")
+
+    case_result = validate_task(make_valid_task(".GIT/config"), tmp_path)
+    assert case_result["passed"] is False
+    assert any("ignored directory" in err for err in case_result["errors"])
+
+    if os.name != "nt":
+        return
+
+    import _winapi
+
+    (tmp_path / ".git").mkdir(exist_ok=True)
+    (tmp_path / ".git" / "config").write_text("[core]\n", encoding="utf-8")
+    alias = tmp_path / "git_alias"
+    try:
+        _winapi.CreateJunction(str(tmp_path / ".git"), str(alias))
+    except OSError as exc:
+        pytest.skip(f"NTFS junction creation unavailable: {exc}")
+
+    try:
+        alias_result = validate_task(make_valid_task("git_alias/config"), tmp_path)
+        assert alias_result["passed"] is False
+        assert any(
+            "symlink" in err or "outside repository" in err or "ignored directory" in err
+            for err in alias_result["errors"]
+        )
+    finally:
+        if alias.exists():
+            os.rmdir(alias)
+
+
+def test_validate_tasks_similarity_threshold_defaults_to_080():
+    default_threshold = inspect.signature(validate_tasks).parameters["similarity_threshold"].default
+    assert default_threshold == DEFAULT_SIMILARITY_THRESHOLD == 0.80

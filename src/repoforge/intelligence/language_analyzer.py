@@ -6,7 +6,15 @@ import re
 from pathlib import Path
 from typing import Any
 
-from repoforge.intelligence.ast_analyzer import MAX_FILE_SIZE
+from repoforge.intelligence.file_discovery import (
+    IGNORED_DIRS as IGNORED_DIRS,
+)
+from repoforge.intelligence.file_discovery import (
+    MAX_FILE_SIZE as MAX_FILE_SIZE,
+)
+from repoforge.intelligence.file_discovery import (
+    iter_repository_files,
+)
 
 LANGUAGE_EXTENSIONS: dict[str, str] = {
     ".js": "JavaScript",
@@ -20,20 +28,6 @@ LANGUAGE_EXTENSIONS: dict[str, str] = {
     ".cc": "C++",
     ".cxx": "C++",
     ".hpp": "C++",
-}
-
-IGNORED_DIRS = {
-    ".git",
-    ".venv",
-    "venv",
-    "__pycache__",
-    "node_modules",
-    "dist",
-    "build",
-    ".next",
-    ".pytest_cache",
-    "target",
-    "vendor",
 }
 
 _CONTROL_FLOW_KEYWORDS = {
@@ -52,13 +46,12 @@ _CONTROL_FLOW_KEYWORDS = {
 }
 
 
-def _strip_comments_and_strings(source: str) -> str:
+def _strip_comments_and_strings(source: str, *, backtick_escapes: bool = True) -> str:
     """Replace comments and string literals with spaces while preserving line count."""
+    backtick_pattern = r"|`(?:\\[\s\S]|[^\\`])*`" if backtick_escapes else r"|`[^`]*`"
     pattern = re.compile(
         r"//[^\n]*"
-        r"|/\*[\s\S]*?\*/"
-        r"|`(?:\\[\s\S]|[^\\`])*`"
-        r"|\"(?:\\.|[^\\\"])*\""
+        r"|/\*[\s\S]*?\*/" + backtick_pattern + r"|\"(?:\\.|[^\\\"])*\""
         r"|'(?:\\.|[^\\'])*'"
     )
 
@@ -144,7 +137,9 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
 
     # Imports
     for match in re.finditer(
-        r"""import\s+(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]""",
+        r"""\bimport[ \t]+"""
+        r"""(?:(?:[^;{'"\n]{1,200}|[^;{'"\n]{0,100}\{[^};]{0,1000}\})[ \t]+from[ \t]+)?"""
+        r"""['"]([^'"\n]+)['"]""",
         source,
     ):
         imports.add(match.group(1))
@@ -196,18 +191,19 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
         base = match.group(2)
         line = sanitized[: match.start()].count("\n") + 1
         end_line, _ = _find_block_end_line(san_lines, line)
-        class_body = "\n".join(san_lines[line:end_line])
+        class_body = "\n".join(san_lines[line - 1 : end_line])
         method_details: list[dict[str, Any]] = []
 
         for m_match in re.finditer(
-            r"""^\s*(?:public|private|protected|static|async|\s)*([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*(?::\s*[^\{]+)?\{""",
+            r"""^[ \t]*(?:(?:public|private|protected|static|async)[ \t]+)*"""
+            r"""([A-Za-z_$][\w$]*)[ \t]*\(([^)\n]*)\)[ \t]*(?::[ \t]*[^{\n;]+)?\{""",
             class_body,
             re.MULTILINE,
         ):
             m_name = m_match.group(1)
             if m_name in _CONTROL_FLOW_KEYWORDS:
                 continue
-            m_line = line + class_body[: m_match.start()].count("\n") + 1
+            m_line = line + class_body[: m_match.start()].count("\n")
             m_end, _ = _find_block_end_line(san_lines, m_line)
             method_details.append(
                 {
@@ -255,7 +251,8 @@ def _analyze_js_ts(source: str, sanitized: str, language: str) -> dict[str, Any]
 
     # Arrow functions assigned to variables
     for match in re.finditer(
-        r"""\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(async\s+)?(?:\(([^)]*)\)|([A-Za-z_$][\w$]*))\s*(?::[^=]+)?=>""",
+        r"""\b(?:const|let|var)[ \t]+([A-Za-z_$][\w$]*)[ \t]*(?::[^=\n;]+)?=[ \t]*"""
+        r"""(async[ \t]+)?(?:\(([^)\n]*)\)|([A-Za-z_$][\w$]*))[ \t]*(?::[^=\n;{]+)?=>""",
         sanitized,
     ):
         name = match.group(1)
@@ -389,18 +386,21 @@ def _analyze_java(source: str, sanitized: str) -> dict[str, Any]:
         base = match.group(2)
         line = sanitized[: match.start()].count("\n") + 1
         end_line, _ = _find_block_end_line(san_lines, line)
-        class_body = "\n".join(san_lines[line:end_line])
+        class_body = "\n".join(san_lines[line - 1 : end_line])
         method_details: list[dict[str, Any]] = []
 
         for m_match in re.finditer(
-            r"""^\s*(?:(?:public|private|protected|static|final|synchronized|abstract|default)\s+)*(?:[A-Za-z_][\w.<>\[\],\s]*\s+)?([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:throws\s+[^{]+)?\{""",
+            r"""^[ \t]*(?:(?:public|private|protected|static|final|"""
+            r"""synchronized|abstract|default)[ \t]+)*"""
+            r"""(?:[A-Za-z_][\w.<>\[\]]*(?:,[ \t]*[\w.<>\[\]]+)*[ \t]+)?"""
+            r"""([A-Za-z_]\w*)[ \t]*\(([^)\n]*)\)[ \t]*(?:throws[ \t]+[^{\n;]+)?\{""",
             class_body,
             re.MULTILINE,
         ):
             m_name = m_match.group(1)
             if m_name in _CONTROL_FLOW_KEYWORDS:
                 continue
-            m_line = line + class_body[: m_match.start()].count("\n") + 1
+            m_line = line + class_body[: m_match.start()].count("\n")
             m_end, _ = _find_block_end_line(san_lines, m_line)
             detail = {
                 "name": m_name,
@@ -475,7 +475,8 @@ def _analyze_c_cpp(source: str, sanitized: str, language: str) -> dict[str, Any]
         structs.append({"name": match.group(1), "line": line, "end_line": end_line})
 
     for match in re.finditer(
-        r"""^\s*(?:[A-Za-z_][\w:*&<>\s]*\s+)?([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)\s*\(([^;{}]*)\)\s*(?:const\s*)?\{""",
+        r"""^[ \t]*(?:[A-Za-z_][\w:*&<>]*(?:[ \t]+[\w:*&<>]+)*[ \t]+)?"""
+        r"""([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)[ \t]*\(([^;{}\n]*)\)[ \t]*(?:const[ \t]*)?\{""",
         sanitized,
         re.MULTILINE,
     ):
@@ -535,12 +536,12 @@ def analyze_source_file(file_path: Path, language: str) -> dict[str, Any]:
             result["errors"].append("File exceeds analysis size limit")
             return result
 
-        source = file_path.read_text(encoding="utf-8")
+        source = file_path.read_text(encoding="utf-8", errors="replace")
     except (UnicodeDecodeError, OSError) as error:
         result["errors"].append(str(error))
         return result
 
-    sanitized = _strip_comments_and_strings(source)
+    sanitized = _strip_comments_and_strings(source, backtick_escapes=(language != "Go"))
     if not _has_balanced_braces(sanitized):
         result["errors"].append(
             "Unbalanced braces detected; structural extraction may be incomplete."
@@ -571,13 +572,8 @@ def analyze_multilanguage_repository(repo_path: str) -> dict[str, Any]:
 
     results: list[dict[str, Any]] = []
 
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-
+    for path in iter_repository_files(root):
         relative = path.relative_to(root)
-        if any(part in IGNORED_DIRS for part in relative.parts):
-            continue
 
         language = LANGUAGE_EXTENSIONS.get(path.suffix.lower())
         if not language:

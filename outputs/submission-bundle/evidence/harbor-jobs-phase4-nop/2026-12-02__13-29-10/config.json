@@ -1,0 +1,14 @@
+{
+    "job_name": "2026-12-02__13-29-10",
+    "jobs_dir": "outputs\\harbor-jobs-phase4-nop",
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-iter-params-dedupe"
+        }
+    ]
+}

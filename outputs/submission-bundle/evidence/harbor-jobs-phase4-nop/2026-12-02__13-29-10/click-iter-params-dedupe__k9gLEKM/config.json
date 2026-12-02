@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "outputs\\harbor-click-tasks\\click-iter-params-dedupe"
+    },
+    "trial_name": "click-iter-params-dedupe__k9gLEKM",
+    "trials_dir": "outputs\\harbor-jobs-phase4-nop\\2026-12-02__13-29-10",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "b9cba706-94a7-4000-a451-e82de5057b98"
+}

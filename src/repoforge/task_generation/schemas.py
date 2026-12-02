@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Difficulty(StrEnum):
@@ -13,6 +13,17 @@ class AcceptanceCriterion(BaseModel):
     description: str = Field(min_length=10)
 
 
+class TaskEvidence(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    evidence_type: str | None = None
+    source_path: str | None = None
+    target_symbol: str | None = None
+    confidence: float | None = None
+    rationale: str | None = None
+    evidence_items: list[str] = Field(default_factory=list)
+
+
 class CodingTask(BaseModel):
     task_id: str
     title: str = Field(min_length=10, max_length=120)
@@ -23,6 +34,8 @@ class CodingTask(BaseModel):
     requirements: list[str] = Field(min_length=1)
     acceptance_criteria: list[AcceptanceCriterion] = Field(min_length=2)
     test_scenarios: list[str] = Field(min_length=2)
+    base_commit: str | None = None
+    evidence: TaskEvidence | None = None
 
     @model_validator(mode="after")
     def validate_task_content(self):

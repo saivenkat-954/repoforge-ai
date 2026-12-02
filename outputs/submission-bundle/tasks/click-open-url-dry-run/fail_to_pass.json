@@ -1,0 +1,4 @@
+[
+  "test_open_url_dry_run_skips_subprocess_and_returns_zero",
+  "test_open_url_dry_run_rejects_empty_url"
+]

@@ -180,3 +180,91 @@ def test_cli_benchmark_command_runs_single_repo(tmp_path):
     assert (tmp_path / "benchmark_summary.csv").exists()
     assert (tmp_path / "benchmark_report.md").exists()
     assert (tmp_path / "evaluation_rubric.md").exists()
+
+
+def test_python_service_benchmark_remains_three_of_three_verified_without_baseline():
+    result = run_repository_benchmark(
+        "benchmarks/fixtures/python_service",
+        count=3,
+        repetitions=1,
+        include_baseline=False,
+    )
+
+    assert result.generated_task_count == 3
+    assert result.verified_task_count == 3
+    assert result.rejected_task_count == 0
+    assert result.verification_success_rate == 100.0
+    assert result.baseline_comparison is None
+
+
+@pytest.mark.parametrize(
+    "blocked_file",
+    [
+        "benchmark_results.json",
+        "benchmark_summary.csv",
+        "benchmark_report.md",
+        "evaluation_rubric.md",
+    ],
+)
+def test_export_benchmark_reports_rejects_symlinks_without_partial_writes(
+    tmp_path, monkeypatch, blocked_file
+):
+    """M-NEW-1: Reject symlinked dir, parent ancestor, and target benchmark report files."""
+    suite_result = run_repository_benchmark(
+        "benchmarks/fixtures/python_service",
+        count=2,
+        repetitions=1,
+        include_baseline=False,
+    )
+    from repoforge.benchmarking.benchmark_runner import BenchmarkSuiteResult
+
+    suite = BenchmarkSuiteResult(
+        benchmark_run_id="bench-sym",
+        timestamp_utc="2026-01-01T00:00:00+00:00",
+        repoforge_version="1.0.0",
+        git_commit="abc123",
+        python_version="3.11",
+        operating_system="Windows",
+        configuration={},
+        repositories=[suite_result],
+        aggregate={
+            "repositories_evaluated": 1,
+            "languages_covered": ["Python"],
+            "total_files_scanned": 1,
+            "total_source_files_detected": 1,
+            "total_test_files_detected": 1,
+            "total_generated_tasks": 2,
+            "total_verified_tasks": 2,
+            "total_rejected_tasks": 0,
+            "verification_success_rate": 100.0,
+            "mean_verified_quality_score": 90.0,
+            "mean_diversity_score": 80.0,
+            "total_unsupported_warnings": 0,
+            "total_duration_seconds": 0.1,
+        },
+        limitations=[],
+    )
+
+    sym_dir = tmp_path / "sym_bench_dir"
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == sym_dir)
+    with pytest.raises(ValueError, match="symlinked output directory"):
+        export_benchmark_reports(suite, output_directory=sym_dir)
+
+    sym_parent = tmp_path / "sym_bench_parent"
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == sym_parent)
+    with pytest.raises(ValueError, match="symlinked output directory"):
+        export_benchmark_reports(suite, output_directory=sym_parent / "nested")
+
+    out_dir = tmp_path / f"bench_{blocked_file}"
+    out_dir.mkdir()
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == out_dir / blocked_file)
+    with pytest.raises(ValueError, match="symlinked output file"):
+        export_benchmark_reports(suite, output_directory=out_dir)
+
+    for candidate in (
+        "benchmark_results.json",
+        "benchmark_summary.csv",
+        "benchmark_report.md",
+        "evaluation_rubric.md",
+    ):
+        assert not (out_dir / candidate).exists()

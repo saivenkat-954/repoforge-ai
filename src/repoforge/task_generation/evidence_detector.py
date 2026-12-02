@@ -1,12 +1,16 @@
 import ast
 import re
 import tokenize
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from io import StringIO
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
-from repoforge.intelligence.ast_analyzer import MAX_FILE_SIZE
+from repoforge.intelligence.api_analyzer import (
+    detect_non_python_route_lines,
+    has_python_route_decorator,
+)
+from repoforge.intelligence.file_discovery import MAX_FILE_SIZE, is_within_root
 
 CATEGORY_THRESHOLDS = {
     "feature": 0.40,
@@ -83,25 +87,7 @@ def _source_lines(source: str) -> list[str]:
 
 
 def _has_route_decorator(target: Mapping[str, Any]) -> bool:
-    decorators = target.get("decorators", [])
-
-    if not isinstance(decorators, list):
-        return False
-
-    route_patterns = (
-        ".get(",
-        ".post(",
-        ".put(",
-        ".patch(",
-        ".delete(",
-        ".route(",
-    )
-
-    return any(
-        isinstance(decorator, str)
-        and any(pattern in decorator.lower() for pattern in route_patterns)
-        for decorator in decorators
-    )
+    return has_python_route_decorator(target)
 
 
 def _attribute_name(node: ast.AST) -> str | None:
@@ -229,13 +215,20 @@ def _resolve_analysis_source(candidate: Mapping[str, Any]) -> tuple[str, str | N
         and isinstance(relative_raw, str)
         and relative_raw
     ):
-        normalized = relative_raw.strip().replace("\\", "/")
+        stripped_rel = relative_raw.strip()
+        normalized = stripped_rel.replace("\\", "/")
         posix_rel = PurePosixPath(normalized)
-        if not posix_rel.is_absolute() and ".." not in posix_rel.parts:
+        win_rel = PureWindowsPath(stripped_rel)
+        if (
+            not posix_rel.is_absolute()
+            and not win_rel.is_absolute()
+            and not win_rel.drive
+            and ".." not in posix_rel.parts
+        ):
             try:
                 root = Path(repo_path_raw).resolve()
-                file_path = (root / Path(*posix_rel.parts)).resolve()
-                if file_path.is_relative_to(root) and file_path.is_file():
+                file_path = root / Path(*posix_rel.parts)
+                if is_within_root(file_path, root) and file_path.is_file():
                     if file_path.stat().st_size > MAX_FILE_SIZE:
                         return "", "File exceeds analysis size limit"
                     return file_path.read_text(encoding="utf-8", errors="replace"), None
@@ -243,7 +236,7 @@ def _resolve_analysis_source(candidate: Mapping[str, Any]) -> tuple[str, str | N
                 pass
 
     excerpt = candidate.get("source_excerpt", "")
-    return (excerpt if isinstance(excerpt, str) else ""), None
+    return (excerpt[:MAX_FILE_SIZE] if isinstance(excerpt, str) else ""), None
 
 
 def _iter_function_scope_nodes(
@@ -556,6 +549,37 @@ def _infer_candidate_language(candidate: Mapping[str, Any]) -> str:
     return "Python"
 
 
+def _iter_c_style_comments(source: str) -> Iterator[tuple[int, str]]:
+    """Yield ``(start_offset, comment_text)`` for C-style comments in O(N)."""
+    line_pos = source.find("//")
+    block_pos = source.find("/*")
+    i = 0
+    n = len(source)
+
+    while i < n:
+        if line_pos != -1 and line_pos < i:
+            line_pos = source.find("//", i)
+        if block_pos != -1 and block_pos < i:
+            block_pos = source.find("/*", i)
+        if line_pos == -1 and block_pos == -1:
+            break
+
+        if block_pos == -1 or (line_pos != -1 and line_pos < block_pos):
+            end = source.find("\n", line_pos + 2)
+            if end == -1:
+                end = n
+            yield (line_pos, source[line_pos:end])
+            i = end
+        else:
+            close = source.find("*/", block_pos + 2)
+            if close == -1:
+                # Unclosed block comment: stop without rescanning to preserve O(N) time.
+                break
+            end = close + 2
+            yield (block_pos, source[block_pos:end])
+            i = end
+
+
 def _detect_non_python_evidence(
     candidate: Mapping[str, Any],
     language: str,
@@ -627,12 +651,11 @@ def _detect_non_python_evidence(
                 evidence_items,
             )
 
-    # 2. Explicit TODO/FIXME/XXX markers in C-style comments
+    # 2. Explicit TODO/FIXME/XXX markers in C-style comments (linear-time scanner)
     todo_entries: list[tuple[int, str]] = []
-    for match in re.finditer(r"//[^\n]*|/\*[\s\S]*?\*/", source):
-        comment_text = match.group(0)
+    for start_offset, comment_text in _iter_c_style_comments(source):
         if re.search(r"\b(TODO|FIXME|XXX)\b", comment_text, re.IGNORECASE):
-            line_num = source[: match.start()].count("\n") + 1
+            line_num = source[:start_offset].count("\n") + 1
             first_line = comment_text.splitlines()[0].strip()
             todo_entries.append((line_num, first_line))
 
@@ -651,28 +674,63 @@ def _detect_non_python_evidence(
             lines[:5],
         )
 
-    # 3. Concrete HTTP route/handler patterns (heuristic)
-    route_patterns = (
-        r"\b(?:app|router)\.(?:get|post|put|patch|delete)\s*\(",
-        r"@(?:GetMapping|PostMapping|PutMapping|DeleteMapping|RequestMapping)\b",
-        r"\b(?:router|r|e|mux)\.(?:GET|POST|PUT|DELETE|HandleFunc)\s*\(|http\.HandleFunc\s*\(",
+    # 3. Concrete HTTP route/handler patterns (prefer precomputed api_endpoints)
+    raw_endpoints = candidate.get("api_endpoints")
+    api_endpoints = (
+        [ep for ep in raw_endpoints if isinstance(ep, Mapping)]
+        if isinstance(raw_endpoints, list)
+        else []
     )
-    combined_route = re.compile("|".join(route_patterns))
-    lines = source.splitlines()
-    for idx, line_text in enumerate(lines, start=1):
-        stripped = line_text.strip()
-        if stripped.startswith(("//", "/*", "*")):
-            continue
-        if combined_route.search(stripped):
-            symbol = _function_for_line(functions, idx)
+    if api_endpoints:
+        for ep in api_endpoints:
+            raw_handler = ep.get("handler_symbol")
+            handler_symbol = raw_handler if isinstance(raw_handler, str) and raw_handler else None
+            method = str(ep.get("method") or "ANY")
+            route_path = str(ep.get("path") or "")
+            summary = f"{method} {route_path}".strip()
             add_finding(
                 "api",
                 "route_handler_heuristic",
-                symbol,
+                handler_symbol,
                 f"Heuristic pattern matched an HTTP route/handler registration in {language}.",
                 0.70,
-                [stripped],
+                [summary] if summary else ["HTTP route registration"],
             )
+            if handler_symbol:
+                add_finding(
+                    "feature",
+                    "api_extension_point",
+                    handler_symbol,
+                    (
+                        f"The {language} route handler `{handler_symbol}` "
+                        "exposes an API extension surface."
+                    ),
+                    0.65,
+                    [summary] if summary else [f"Route handler: {handler_symbol}"],
+                )
+    else:
+        for hit in detect_non_python_route_lines(source, language, functions):
+            handler_symbol = hit["handler_symbol"]
+            add_finding(
+                "api",
+                "route_handler_heuristic",
+                handler_symbol,
+                f"Heuristic pattern matched an HTTP route/handler registration in {language}.",
+                0.70,
+                [hit["line_text"]],
+            )
+            if isinstance(handler_symbol, str) and handler_symbol:
+                add_finding(
+                    "feature",
+                    "api_extension_point",
+                    handler_symbol,
+                    (
+                        f"The {language} route handler `{handler_symbol}` "
+                        "exposes an API extension surface."
+                    ),
+                    0.65,
+                    [hit["line_text"]],
+                )
 
     return findings
 
@@ -718,7 +776,19 @@ def detect_category_evidence(
             "syntax_error": None,
         }
     )
-    target_functions = functions or source_evidence["ast_functions"]
+    class_details = candidate.get("class_details", [])
+    if not isinstance(class_details, list):
+        class_details = []
+
+    method_details: list[Mapping[str, Any]] = []
+    for cls in class_details:
+        if isinstance(cls, Mapping) and isinstance(cls.get("method_details"), list):
+            method_details.extend(
+                method for method in cls["method_details"] if isinstance(method, Mapping)
+            )
+
+    all_callable_details: list[Any] = list(functions) + method_details
+    target_functions = source_evidence["ast_functions"] or all_callable_details
     findings = []
     seen = set()
 
@@ -776,7 +846,7 @@ def detect_category_evidence(
             lines[:5],
         )
 
-    for function in functions:
+    for function in all_callable_details:
         if not isinstance(function, Mapping):
             continue
 
@@ -807,22 +877,133 @@ def detect_category_evidence(
                 evidence_items,
             )
 
-    for function in functions:
+    raw_endpoints = candidate.get("api_endpoints")
+    api_endpoints = (
+        [ep for ep in raw_endpoints if isinstance(ep, Mapping)]
+        if isinstance(raw_endpoints, list)
+        else []
+    )
+    decorators_by_symbol: dict[str, list[str]] = {}
+    for function in all_callable_details:
         if not isinstance(function, Mapping):
             continue
+        fn_name = function.get("name")
+        fn_decorators = function.get("decorators", [])
+        if isinstance(fn_name, str) and fn_name and isinstance(fn_decorators, list):
+            decorators_by_symbol[fn_name] = [
+                item for item in fn_decorators if isinstance(item, str)
+            ]
 
-        name = function.get("name")
-        if isinstance(name, str) and name and _has_route_decorator(function):
-            decorators = function.get("decorators", [])
-
+    api_handler_evidence: dict[str, list[str]] = {}
+    if api_endpoints:
+        for ep in api_endpoints:
+            raw_handler = ep.get("handler_symbol")
+            handler_symbol = raw_handler if isinstance(raw_handler, str) and raw_handler else None
+            method = str(ep.get("method") or "ANY")
+            route_path = str(ep.get("path") or "")
+            summary = f"{method} {route_path}".strip()
+            ep_evidence = (
+                decorators_by_symbol.get(handler_symbol, []) if handler_symbol else []
+            ) or ([summary] if summary else ["API endpoint"])
             add_finding(
                 "api",
                 "route_decorator",
-                name,
+                handler_symbol,
                 "The function uses a recognized route decorator "
                 "and is an API behavior extension point.",
                 0.85,
-                [item for item in decorators if isinstance(item, str)],
+                ep_evidence,
+            )
+            if handler_symbol:
+                api_handler_evidence[handler_symbol] = ep_evidence
+    else:
+        for function in all_callable_details:
+            if not isinstance(function, Mapping):
+                continue
+
+            name = function.get("name")
+            if isinstance(name, str) and name and _has_route_decorator(function):
+                decorators = function.get("decorators", [])
+                decorator_items = [item for item in decorators if isinstance(item, str)]
+
+                add_finding(
+                    "api",
+                    "route_decorator",
+                    name,
+                    "The function uses a recognized route decorator "
+                    "and is an API behavior extension point.",
+                    0.85,
+                    decorator_items,
+                )
+                api_handler_evidence[name] = decorator_items
+
+    for handler_symbol, evidence_items in api_handler_evidence.items():
+        add_finding(
+            "feature",
+            "api_extension_point",
+            handler_symbol,
+            f"The API endpoint handler `{handler_symbol}` exposes a concrete extension surface.",
+            0.65,
+            evidence_items[:5] or [f"API handler: {handler_symbol}"],
+        )
+
+    for function in functions:
+        if not isinstance(function, Mapping):
+            continue
+        name = function.get("name")
+        if not isinstance(name, str) or not name or name.startswith("_"):
+            continue
+        nested = function.get("nested_functions", [])
+        nested_names = (
+            [item for item in nested if isinstance(item, str) and item]
+            if isinstance(nested, list)
+            else []
+        )
+        if nested_names:
+            add_finding(
+                "feature",
+                "nested_helper_extension_point",
+                name,
+                (
+                    "The public function defines nested helper functions, "
+                    "indicating a structured extension point."
+                ),
+                0.60,
+                [f"Nested functions: {', '.join(nested_names[:5])}"],
+            )
+
+    for cls in class_details:
+        if not isinstance(cls, Mapping):
+            continue
+        cls_name = cls.get("name")
+        if not isinstance(cls_name, str) or not cls_name or cls_name.startswith("_"):
+            continue
+        docstring = cls.get("docstring")
+        methods = cls.get("methods", [])
+        bases = cls.get("bases", [])
+        public_methods = (
+            [m for m in methods if isinstance(m, str) and m and not m.startswith("_")]
+            if isinstance(methods, list)
+            else []
+        )
+        has_doc = isinstance(docstring, str) and bool(docstring.strip())
+        has_bases = isinstance(bases, list) and len(bases) > 0
+        if has_doc and (len(public_methods) >= 2 or has_bases):
+            evidence_items = []
+            if public_methods:
+                evidence_items.append(f"Public methods: {', '.join(public_methods[:5])}")
+            if has_bases:
+                evidence_items.append(f"Base classes: {', '.join(str(b) for b in bases[:5])}")
+            add_finding(
+                "feature",
+                "public_class_extension_point",
+                cls_name,
+                (
+                    "The documented public class exposes methods or "
+                    "inheritance hooks suitable for extension."
+                ),
+                0.60,
+                evidence_items,
             )
 
     for symbol, lines in group_by_function(source_evidence["sensitive_operations"]).items():

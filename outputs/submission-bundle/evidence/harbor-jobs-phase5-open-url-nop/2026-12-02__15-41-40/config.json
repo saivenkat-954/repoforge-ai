@@ -1,0 +1,14 @@
+{
+    "job_name": "2026-12-02__15-41-40",
+    "jobs_dir": "outputs\\harbor-jobs-phase5-open-url-nop",
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-open-url-dry-run"
+        }
+    ]
+}

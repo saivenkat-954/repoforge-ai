@@ -4,6 +4,8 @@ from collections.abc import Mapping, Sequence
 from difflib import SequenceMatcher
 from typing import Any
 
+DEFAULT_SIMILARITY_THRESHOLD: float = 0.80
+
 TASK_CATEGORIES = {
     "feature": (
         "add",
@@ -267,7 +269,7 @@ def calculate_task_similarity(
 def find_similar_tasks(
     new_task: Mapping[str, Any],
     existing_tasks: Sequence[Mapping[str, Any]],
-    threshold: float = 0.80,
+    threshold: float = DEFAULT_SIMILARITY_THRESHOLD,
 ) -> list[dict[str, Any]]:
     """Find existing tasks that are too similar to a new task."""
     if not 0 <= threshold <= 1:

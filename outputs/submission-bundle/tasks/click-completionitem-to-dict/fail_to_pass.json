@@ -1,0 +1,4 @@
+[
+  "test_completion_item_to_dict_basic_and_metadata",
+  "test_completion_item_to_dict_include_none_help"
+]

@@ -1,0 +1,11 @@
+{
+    "task": {
+        "path": "outputs\\harbor-click-tasks\\click-paramtype-describe"
+    },
+    "trial_name": "click-paramtype-describe__y3PktWw",
+    "trials_dir": "outputs\\harbor-jobs-phase5-paramtype-nop\\2026-12-02__15-00-22",
+    "agent": {
+        "name": "nop"
+    },
+    "job_id": "bce844f6-d104-498d-84f1-f7f6d663299f"
+}

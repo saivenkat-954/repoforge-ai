@@ -1,0 +1,77 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+collecting ... collected 58 items
+
+tests/test_shell_completion.py::test_command PASSED                      [  1%]
+tests/test_shell_completion.py::test_group PASSED                        [  3%]
+tests/test_shell_completion.py::test_nested_group[args0--expect0] PASSED [  5%]
+tests/test_shell_completion.py::test_nested_group[args1--expect1] PASSED [  6%]
+tests/test_shell_completion.py::test_nested_group[args2--expect2] PASSED [  8%]
+tests/test_shell_completion.py::test_nested_group[args3---expect3] PASSED [ 10%]
+tests/test_shell_completion.py::test_nested_group[args4--expect4] PASSED [ 12%]
+tests/test_shell_completion.py::test_nested_group[args5---expect5] PASSED [ 13%]
+tests/test_shell_completion.py::test_group_command_same_option PASSED    [ 15%]
+tests/test_shell_completion.py::test_chained PASSED                      [ 17%]
+tests/test_shell_completion.py::test_help_option PASSED                  [ 18%]
+tests/test_shell_completion.py::test_argument_order PASSED               [ 20%]
+tests/test_shell_completion.py::test_argument_default PASSED             [ 22%]
+tests/test_shell_completion.py::test_type_choice PASSED                  [ 24%]
+tests/test_shell_completion.py::test_choice_special_characters PASSED    [ 25%]
+tests/test_shell_completion.py::test_choice_conflicting_prefix PASSED    [ 27%]
+tests/test_shell_completion.py::test_option_count PASSED                 [ 29%]
+tests/test_shell_completion.py::test_option_optional PASSED              [ 31%]
+tests/test_shell_completion.py::test_path_types[type0-file] PASSED       [ 32%]
+tests/test_shell_completion.py::test_path_types[type1-file] PASSED       [ 34%]
+tests/test_shell_completion.py::test_path_types[type2-dir] PASSED        [ 36%]
+tests/test_shell_completion.py::test_absolute_path PASSED                [ 37%]
+tests/test_shell_completion.py::test_option_flag PASSED                  [ 39%]
+tests/test_shell_completion.py::test_flag_option_with_nargs_option PASSED [ 41%]
+tests/test_shell_completion.py::test_option_custom PASSED                [ 43%]
+tests/test_shell_completion.py::test_option_multiple PASSED              [ 44%]
+tests/test_shell_completion.py::test_option_nargs PASSED                 [ 46%]
+tests/test_shell_completion.py::test_argument_nargs PASSED               [ 48%]
+tests/test_shell_completion.py::test_double_dash PASSED                  [ 50%]
+tests/test_shell_completion.py::test_hidden PASSED                       [ 51%]
+tests/test_shell_completion.py::test_add_different_name PASSED           [ 53%]
+tests/test_shell_completion.py::test_completion_item_data PASSED         [ 55%]
+tests/test_shell_completion.py::test_full_source[bash] PASSED            [ 56%]
+tests/test_shell_completion.py::test_full_source[zsh] PASSED             [ 58%]
+tests/test_shell_completion.py::test_full_source[fish] PASSED            [ 60%]
+tests/test_shell_completion.py::test_full_source_powershell PASSED       [ 62%]
+tests/test_shell_completion.py::test_full_complete[bash-env0-plain,a\nplain,b\n] PASSED [ 63%]
+tests/test_shell_completion.py::test_full_complete[bash-env1-plain,b\n] PASSED [ 65%]
+tests/test_shell_completion.py::test_full_complete[zsh-env2-plain\na\n_\nplain\nb\nbee\n] PASSED [ 67%]
+tests/test_shell_completion.py::test_full_complete[zsh-env3-plain\nb\nbee\n] PASSED [ 68%]
+tests/test_shell_completion.py::test_full_complete[fish-env4-plain,a\nplain,b\tbee\n] PASSED [ 70%]
+tests/test_shell_completion.py::test_full_complete[fish-env5-plain,b\tbee\n] PASSED [ 72%]
+tests/test_shell_completion.py::test_full_complete[fish-env6-plain,b\tbee\n] PASSED [ 74%]
+tests/test_shell_completion.py::test_full_complete[powershell-env7-plain\na\n_\nplain\nb\nbee\n] PASSED [ 75%]
+tests/test_shell_completion.py::test_full_complete[powershell-env8-plain\nb\nbee\n] PASSED [ 77%]
+tests/test_shell_completion.py::test_source_uses_lf_line_endings PASSED  [ 79%]
+tests/test_shell_completion.py::test_zsh_full_complete_with_colons[env0-plain\na\n_\nplain\nb\nbee\nplain\nc\\:d\ncee:dee\nplain\nc:e\n_\n] PASSED [ 81%]
+tests/test_shell_completion.py::test_zsh_full_complete_with_colons[env1-plain\nc\\:d\ncee:dee\nplain\nc:e\n_\n] PASSED [ 82%]
+tests/test_shell_completion.py::test_zsh_full_complete_with_colons[env2-plain\nc\\:d\ncee:dee\nplain\nc:e\n_\n] PASSED [ 84%]
+tests/test_shell_completion.py::test_context_settings PASSED             [ 86%]
+tests/test_shell_completion.py::test_choice_case_sensitive[False-expect0] PASSED [ 87%]
+tests/test_shell_completion.py::test_choice_case_sensitive[True-expect1] PASSED [ 89%]
+tests/test_shell_completion.py::test_add_completion_class PASSED         [ 91%]
+tests/test_shell_completion.py::test_add_completion_class_with_name PASSED [ 93%]
+tests/test_shell_completion.py::test_add_completion_class_decorator PASSED [ 94%]
+tests/test_shell_completion.py::test_files_closed PASSED                 [ 96%]
+tests/test_shell_completion.py::test_fish_format_completion_escapes_help PASSED [ 98%]
+tests/test_shell_completion.py::test_powershell_format_completion_escapes_help PASSED [100%]
+
+============================== 58 passed in 0.10s ==============================
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /tests
+collecting ... collected 2 items
+
+../tests/test_feature.py::test_completion_item_to_dict_basic_and_metadata PASSED [ 50%]
+../tests/test_feature.py::test_completion_item_to_dict_include_none_help PASSED [100%]
+
+============================== 2 passed in 0.01s ===============================

@@ -1,0 +1,8 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-open-url-oracle-fixed",
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-open-url-dry-run"
+        }
+    ]
+}

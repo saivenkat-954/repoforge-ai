@@ -1,0 +1,13 @@
+{
+    "jobs_dir": "outputs\\harbor-jobs-phase5-paramtype-nop",
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "outputs\\harbor-click-tasks\\click-paramtype-describe"
+        }
+    ]
+}

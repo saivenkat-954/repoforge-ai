@@ -1,0 +1,64 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /app
+configfile: pyproject.toml
+collecting ... collected 45 items
+
+tests/test_testing.py::test_runner PASSED                                [  2%]
+tests/test_testing.py::test_echo_stdin_stream PASSED                     [  4%]
+tests/test_testing.py::test_echo_stdin_prompts PASSED                    [  6%]
+tests/test_testing.py::test_runner_with_stream PASSED                    [  8%]
+tests/test_testing.py::test_prompts PASSED                               [ 11%]
+tests/test_testing.py::test_getchar PASSED                               [ 13%]
+tests/test_testing.py::test_catch_exceptions PASSED                      [ 15%]
+tests/test_testing.py::test_catch_exceptions_cli_runner PASSED           [ 17%]
+tests/test_testing.py::test_with_color PASSED                            [ 20%]
+tests/test_testing.py::test_with_color_errors PASSED                     [ 22%]
+tests/test_testing.py::test_with_color_but_pause_not_blocking PASSED     [ 24%]
+tests/test_testing.py::test_with_echo_via_pager PASSED                   [ 26%]
+tests/test_testing.py::test_exit_code_and_output_from_sys_exit PASSED    [ 28%]
+tests/test_testing.py::test_env PASSED                                   [ 31%]
+tests/test_testing.py::test_stderr PASSED                                [ 33%]
+tests/test_testing.py::test_args[None-bar\n] PASSED                      [ 35%]
+tests/test_testing.py::test_args[args1-bar\n] PASSED                     [ 37%]
+tests/test_testing.py::test_args[-bar\n] PASSED                          [ 40%]
+tests/test_testing.py::test_args[args3-one two\n] PASSED                 [ 42%]
+tests/test_testing.py::test_args[--foo "one two"-one two\n] PASSED       [ 44%]
+tests/test_testing.py::test_setting_prog_name_in_extra PASSED            [ 46%]
+tests/test_testing.py::test_command_standalone_mode_returns_value PASSED [ 48%]
+tests/test_testing.py::test_file_stdin_attrs PASSED                      [ 51%]
+tests/test_testing.py::test_isolated_runner PASSED                       [ 53%]
+tests/test_testing.py::test_isolated_runner_custom_tempdir PASSED        [ 55%]
+tests/test_testing.py::test_tempdir_replacement_pattern PASSED           [ 57%]
+tests/test_testing.py::test_tempdir_isolation_is_thread_safe PASSED      [ 60%]
+tests/test_testing.py::test_isolation_stderr_errors PASSED               [ 62%]
+tests/test_testing.py::test_isolation_flushes_unflushed_stderr PASSED    [ 64%]
+tests/test_testing.py::test_pdb_uses_real_streams PASSED                 [ 66%]
+tests/test_testing.py::test_pdb_explicit_streams_honored PASSED          [ 68%]
+tests/test_testing.py::test_pdb_init_restored_after_invoke PASSED        [ 71%]
+tests/test_testing.py::test_capture_invalid_mode PASSED                  [ 73%]
+tests/test_testing.py::test_capture_fd_windows_error SKIPPED (Window...) [ 75%]
+tests/test_testing.py::test_capture_fd_os_write PASSED                   [ 77%]
+tests/test_testing.py::test_capture_fd_stale_reference PASSED            [ 80%]
+tests/test_testing.py::test_capture_fd_logging_handler PASSED            [ 82%]
+tests/test_testing.py::test_capture_fd_faulthandler PASSED               [ 84%]
+tests/test_testing.py::test_capture_sys_fileno_raises PASSED             [ 86%]
+tests/test_testing.py::test_capture_fd_stderr_separation PASSED          [ 88%]
+tests/test_testing.py::test_capture_fd_nesting PASSED                    [ 91%]
+tests/test_testing.py::test_capture_pytest_matrix[capsys-sys] PASSED     [ 93%]
+tests/test_testing.py::test_capture_pytest_matrix[capsys-fd] PASSED      [ 95%]
+tests/test_testing.py::test_capture_pytest_matrix[capfd-sys] PASSED      [ 97%]
+tests/test_testing.py::test_capture_pytest_matrix[capfd-fd] PASSED       [100%]
+
+======================== 44 passed, 1 skipped in 0.09s =========================
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.11
+cachedir: /tmp/pytest_cache
+rootdir: /tests
+collecting ... collected 2 items
+
+../tests/test_feature.py::test_bytesiocopy_tracks_bytes_copied PASSED    [ 50%]
+../tests/test_feature.py::test_bytesiocopy_reset_copied_count PASSED     [100%]
+
+============================== 2 passed in 0.01s ===============================

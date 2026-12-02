@@ -249,3 +249,115 @@ def test_multilanguage_repository_ignores_build_and_vendor_dirs(tmp_path):
     report = analyze_multilanguage_repository(str(tmp_path))
     assert report["total_files"] == 1
     assert report["files"][0]["path"] == "src/index.ts"
+
+
+def test_go_raw_string_backtick_with_backslash_preserves_braces_and_functions(tmp_path):
+    go_file = tmp_path / "paths.go"
+    go_file.write_text(
+        """package main
+
+func firstPath() string {
+    return `C:\\path\\`
+}
+
+func secondFunc(x int) int {
+    return x + 1
+}
+""",
+        encoding="utf-8",
+    )
+
+    result = analyze_source_file(go_file, "Go")
+
+    assert result["errors"] == []
+    assert [f["name"] for f in result["functions"]] == ["firstPath", "secondFunc"]
+
+
+def test_accurate_1_based_method_line_numbers_in_js_ts_and_java(tmp_path):
+    ts_file = tmp_path / "service.ts"
+    ts_file.write_text(
+        """export class OrderService {
+  private count = 0;
+
+  async getOrder(id: string): Promise<string> {
+    return id;
+  }
+
+  reset() {
+    this.count = 0;
+  }
+}
+""",
+        encoding="utf-8",
+    )
+
+    ts_res = analyze_source_file(ts_file, "TypeScript")
+    ts_methods = {m["name"]: m for m in ts_res["classes"][0]["method_details"]}
+    assert ts_methods["getOrder"]["line"] == 4
+    assert ts_methods["getOrder"]["async"] is True
+    assert ts_methods["reset"]["line"] == 8
+
+    java_file = tmp_path / "OrderService.java"
+    java_file.write_text(
+        """public class OrderService {
+    private int count = 0;
+
+    public OrderService() {
+        this.count = 1;
+    }
+
+    public int getCount() {
+        return count;
+    }
+}
+""",
+        encoding="utf-8",
+    )
+
+    java_res = analyze_source_file(java_file, "Java")
+    java_methods = {m["name"]: m for m in java_res["classes"][0]["method_details"]}
+    assert java_methods["OrderService"]["line"] == 4
+    assert java_methods["getCount"]["line"] == 8
+
+
+def test_non_utf8_source_file_handled_without_unicode_decode_error(tmp_path):
+    js_file = tmp_path / "legacy.js"
+    js_file.write_bytes(b"// comment \xff\xfe\nfunction greet(name) {\n  return name;\n}\n")
+
+    result = analyze_source_file(js_file, "JavaScript")
+
+    assert result["errors"] == []
+    assert [f["name"] for f in result["functions"]] == ["greet"]
+
+
+def test_adversarial_long_lines_complete_quickly_without_redos(tmp_path):
+    import time
+
+    long_tokens = ("ident " * 9000).strip()
+
+    js_file = tmp_path / "long.ts"
+    js_file.write_text(
+        f"const a = {long_tokens};\nexport function ok() {{ return 1; }}\n",
+        encoding="utf-8",
+    )
+    java_file = tmp_path / "Long.java"
+    java_file.write_text(
+        f"class Long {{\nString s = {long_tokens};\npublic int ok() {{ return 1; }}\n}}\n",
+        encoding="utf-8",
+    )
+    cpp_file = tmp_path / "long.cpp"
+    cpp_file.write_text(
+        f"// header\n{long_tokens}\nint ok() {{ return 1; }}\n",
+        encoding="utf-8",
+    )
+
+    start = time.monotonic()
+    js_res = analyze_source_file(js_file, "TypeScript")
+    java_res = analyze_source_file(java_file, "Java")
+    cpp_res = analyze_source_file(cpp_file, "C++")
+    elapsed = time.monotonic() - start
+
+    assert elapsed < 1.0
+    assert [f["name"] for f in js_res["functions"]] == ["ok"]
+    assert [f["name"] for f in java_res["functions"]] == ["ok"]
+    assert [f["name"] for f in cpp_res["functions"]] == ["ok"]

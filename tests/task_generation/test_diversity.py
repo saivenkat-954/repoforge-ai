@@ -1,8 +1,12 @@
+import inspect
+
 import pytest
 
 from repoforge.task_generation.diversity import (
+    DEFAULT_SIMILARITY_THRESHOLD,
     calculate_diversity_score,
     calculate_similarity,
+    calculate_task_similarity,
     categorize_task,
     find_similar_tasks,
 )
@@ -138,3 +142,52 @@ def test_find_similar_tasks_uses_full_content_when_structured():
     assert len(matches) == 1
     assert matches[0]["task_id"] == "RF-11111111"
     assert matches[0]["similarity"] >= 0.82
+
+
+def test_find_similar_tasks_uses_default_similarity_threshold_080():
+    assert DEFAULT_SIMILARITY_THRESHOLD == 0.80
+    default_param = inspect.signature(find_similar_tasks).parameters["threshold"].default
+    assert default_param == 0.80
+
+    base = {
+        "task_id": "RF-BASE",
+        "title": "Validate webhook signature header",
+        "description": "Verify HMAC signature on incoming webhook requests.",
+    }
+    # Pair with similarity >= 0.80 matches without explicit threshold
+    near_dup = {
+        "task_id": "RF-DUP",
+        "title": "Validate webhook signature headers",
+        "description": "Verify HMAC signature on incoming webhook requests!",
+    }
+    assert calculate_task_similarity(near_dup, base) >= 0.80
+    assert len(find_similar_tasks(near_dup, [base])) == 1
+
+    # Pair with similarity < 0.80 does not match by default
+    different = {
+        "task_id": "RF-DIFF",
+        "title": "Parse CSV export rows",
+        "description": "Stream rows from uploaded CSV files into records.",
+    }
+    assert calculate_task_similarity(different, base) < 0.80
+    assert find_similar_tasks(different, [base]) == []
+
+
+def test_single_category_diversity_has_zero_balance_and_general_fallback():
+    general_task = {
+        "title": "Update module docstrings",
+        "description": "Clarify parameter notes in helper functions.",
+    }
+    assert categorize_task(general_task) == "general"
+
+    single_category_tasks = [
+        {"title": "Add user profile", "description": "Create a profile."},
+        {"title": "Add billing address", "description": "Support saved addresses."},
+    ]
+    result = calculate_diversity_score(single_category_tasks)
+
+    assert result["unique_categories"] == 1
+    assert result["category_distribution"] == {"feature": 2}
+    # With 1 of 6 categories and balance_score == 0.0:
+    # score = ((1 / 6) * 0.5 + 0.0 * 0.5) * 100 = 8.33
+    assert result["score"] == 8.33
