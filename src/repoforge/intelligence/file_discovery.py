@@ -36,6 +36,11 @@ IGNORED_DIRS: frozenset[str] = frozenset(
 )
 
 
+def _is_windows_platform() -> bool:
+    """Return whether the current platform uses Windows path semantics."""
+    return os.name == "nt"
+
+
 def is_ignored_dir(
     name: str,
     ignored_dirs: Collection[str] = IGNORED_DIRS,
@@ -48,7 +53,7 @@ def is_ignored_dir(
     (os.name == "nt") and case-sensitive on POSIX.
     """
     if case_insensitive is None:
-        case_insensitive = os.name == "nt"
+        case_insensitive = _is_windows_platform()
     if not case_insensitive:
         return name in ignored_dirs
     folded = name.casefold()
@@ -86,7 +91,7 @@ def is_symlink_or_junction(path: Path) -> bool:
     if stat.S_ISLNK(stat_result.st_mode):
         return True
 
-    if os.name == "nt":
+    if _is_windows_platform():
         reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
         file_attrs = getattr(stat_result, "st_file_attributes", 0)
         if file_attrs & reparse_attr:
