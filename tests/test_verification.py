@@ -1297,7 +1297,7 @@ def test_copy_repo_safely_skips_case_variant_ignored_dirs_on_windows_and_keeps_n
     from repoforge.intelligence import file_discovery
     from repoforge.verification.sandbox import _copy_repo_safely
 
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
 
     repo = tmp_path / "repo"
     (repo / ".GIT").mkdir(parents=True)

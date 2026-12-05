@@ -373,7 +373,7 @@ def test_validator_rejects_case_variant_ignored_dir_and_ntfs_junction_to_git(tmp
 
     from repoforge.intelligence import file_discovery
 
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
     (tmp_path / ".GIT").mkdir()
     (tmp_path / ".GIT" / "config").write_text("[core]\n", encoding="utf-8")
 

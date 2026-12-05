@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -5,13 +6,16 @@ on:
     branches:
       - main
       - "feature/**"
+      - "fix/**"
   pull_request:
     branches:
       - main
 
 jobs:
   quality-and-tests:
+    name: quality-and-tests (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +29,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: "pip"
+          cache: pip
           cache-dependency-path: pyproject.toml
 
       - name: Install package and dev dependencies
@@ -33,11 +37,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
 
+      # Check only maintained project code.
+      # Hackathon evidence and third-party source under outputs/
+      # are intentionally excluded from these quality checks.
       - name: Run Ruff lint checks
-        run: python -m ruff check .
+        run: python -m ruff check src tests examples benchmarks
 
       - name: Run Ruff formatting checks
-        run: python -m ruff format --check .
+        run: python -m ruff format --check src tests examples benchmarks
 
       - name: Run mypy type checking
         run: python -m mypy src/repoforge
