@@ -139,7 +139,7 @@ def test_windows_junction_detected_without_path_is_junction(
     candidate = tmp_path / "legacy_py311_junction"
     candidate.mkdir()
 
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
     monkeypatch.setattr(Path, "is_symlink", lambda _self: False)
     if hasattr(Path, "is_junction"):
         monkeypatch.delattr(Path, "is_junction")
@@ -168,7 +168,7 @@ def test_windows_non_link_reparse_points_not_misclassified(
     candidate = tmp_path / "cloud_synced_dir"
     candidate.mkdir()
 
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
     monkeypatch.setattr(Path, "is_symlink", lambda _self: False)
     if hasattr(Path, "is_junction"):
         monkeypatch.setattr(Path, "is_junction", lambda _self: False)
@@ -204,12 +204,12 @@ def test_is_ignored_dir_normalization_preserves_set() -> None:
 
 
 def test_is_ignored_dir_auto_detects_platform_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
     assert is_ignored_dir(".GIT") is True
     assert is_ignored_dir(".Venv") is True
     assert is_ignored_dir("src") is False
 
-    monkeypatch.setattr(file_discovery.os, "name", "posix")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: False)
     assert is_ignored_dir(".GIT") is False
     assert is_ignored_dir(".git") is True
 
@@ -218,7 +218,7 @@ def test_iter_repository_files_prunes_case_variant_ignored_dirs_and_junctions(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(file_discovery.os, "name", "nt")
+    monkeypatch.setattr(file_discovery, "_is_windows_platform", lambda: True)
 
     repo = tmp_path / "repo"
     (repo / ".GIT").mkdir(parents=True)

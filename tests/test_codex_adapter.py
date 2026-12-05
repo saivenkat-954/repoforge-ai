@@ -1494,9 +1494,13 @@ def test_real_git_diff_rejects_binary_and_mode_only_changes(tmp_path):
     _git_run(mode_repo, "config", "core.autocrlf", "false")
     _git_run(mode_repo, "config", "user.email", "test@example.com")
     _git_run(mode_repo, "config", "user.name", "Test")
-    (mode_repo / "script.sh").write_bytes(b"#!/bin/sh\necho hi\n")
+    script_path = mode_repo / "script.sh"
+    script_path.write_bytes(b"#!/bin/sh\necho hi\n")
     _git_run(mode_repo, "add", "script.sh")
     _git_run(mode_repo, "commit", "-qm", "init")
+    # On POSIX (core.filemode=true), git diff HEAD compares against the working
+    # tree file mode, whereas Windows (core.filemode=false) reads the index mode.
+    os.chmod(script_path, 0o755)
     _git_run(mode_repo, "update-index", "--chmod=+x", "script.sh")
 
     patch2, err2 = asyncio.run(CodexAdapter._git_diff(mode_repo))
